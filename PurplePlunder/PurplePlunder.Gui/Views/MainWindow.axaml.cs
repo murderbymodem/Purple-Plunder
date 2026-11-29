@@ -1,8 +1,9 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using PurplePlunder.Core.Models;
 using PurplePlunder.Gui.Interfaces;
+using PurplePlunder.Gui.Types;
 using PurplePlunder.Gui.ViewModels;
 using PurplePlunder.Services.Interfaces;
 using PurplePlunder.Shared.Communication;
@@ -15,21 +16,39 @@ namespace PurplePlunder.Gui.Views
 
         private readonly IDialogService _dialogService;
         private readonly IRuntimeDataService _runtimeDataService;
+        private readonly IPreferencesService _preferencesService;
+        private readonly IDownloadService _downloadService;
         private readonly NamedPipeManager _namedPipeManager;
 
         private bool _shown;
+        private bool _quitRequested;
+        private bool _quitConfirmed;
 
         #endregion Fields
 
         #region Constructors
 
+        /// <summary>
+        /// Set when Purple Plunder was started at sign-in with "start minimized" enabled
+        /// </summary>
+        public static bool StartMinimized { get; set; }
+
+        /// <summary>
+        /// Set on Windows, where a system tray icon brings the window back after it was closed to the tray
+        /// </summary>
+        public static bool TrayIconAvailable { get; set; }
+
         public MainWindow(
             MainWindowVM viewModel,
             IDialogService dialogService,
-            IRuntimeDataService runtimeDataService)
+            IRuntimeDataService runtimeDataService,
+            IPreferencesService preferencesService,
+            IDownloadService downloadService)
         {
             _dialogService = dialogService;
             _runtimeDataService = runtimeDataService;
+            _preferencesService = preferencesService;
+            _downloadService = downloadService;
 
             _namedPipeManager = new NamedPipeManager("PurplePlunder");
             _namedPipeManager.OnMessage += OnPipeMessage;
@@ -56,7 +75,22 @@ namespace PurplePlunder.Gui.Views
                 }
 
                 LoadWindowState();
+
+                if (StartMinimized)
+                {
+                    if (TrayIconAvailable)
+                    {
+                        // Started at sign-in: only the tray icon, no taskbar button
+                        Dispatcher.UIThread.Post(Hide);
+                    }
+                    else
+                    {
+                        WindowState = WindowState.Minimized;
+                    }
+                }
             };
+
+            Closing += OnWindowClosing;
 
             Activated += (s, e) =>
             {
@@ -91,12 +125,84 @@ namespace PurplePlunder.Gui.Views
 
         #region Methods
 
+        /// <summary>
+        /// Brings the window back from the tray or the taskbar
+        /// </summary>
+        public void ShowFromTray()
+        {
+            Show();
+
+            if (WindowState == WindowState.Minimized)
+            {
+                WindowState = WindowState.Normal;
+            }
+
+            Activate();
+        }
+
+        /// <summary>
+        /// Quits Purple Plunder (tray menu), asking first if downloads or recordings are running
+        /// </summary>
+        public void RequestQuit()
+        {
+            _quitRequested = true;
+            ShowFromTray();
+            Close();
+        }
+
+        private async void OnWindowClosing(object sender, WindowClosingEventArgs e)
+        {
+            // Windows shutting down or signing out: never block it
+            if (e.CloseReason != WindowCloseReason.WindowClosing || _quitConfirmed)
+            {
+                return;
+            }
+
+            if (!_quitRequested && TrayIconAvailable && _preferencesService.CurrentPreferences.AppCloseToTray)
+            {
+                // Keep running in the tray, so the channel monitor keeps recording
+                e.Cancel = true;
+                Hide();
+                return;
+            }
+
+            _quitRequested = false;
+
+            if (_downloadService.CanShutdown())
+            {
+                return;
+            }
+
+            e.Cancel = true;
+
+            try
+            {
+                MessageBoxResult result = await _dialogService.ShowMessageBox(
+                    "Downloads or recordings are still running. They stop when Purple Plunder quits " +
+                    "(interrupted recordings are recovered on the next start).\n\nQuit anyway?",
+                    "Quit Purple Plunder", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    _quitConfirmed = true;
+                    Close();
+                }
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowAndLogException(ex);
+            }
+        }
+
         private void OnPipeMessage(string message)
         {
             if (message == "Activate")
             {
                 Dispatcher.UIThread.Invoke(() =>
                 {
+                    // Started again while hidden in the tray: bring the window back
+                    Show();
+
                     if (WindowState == WindowState.Minimized)
                     {
                         WindowState = WindowState.Normal;

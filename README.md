@@ -39,6 +39,7 @@ Grab the latest `PurplePlunder-vX.Y.Z-win-x64.zip` from the [Releases](https://g
 - Windows 10/11, 64 bit
 - No .NET installation required
 - Keep `ffmpeg.exe` in the same folder as `PurplePlunder.exe`
+- Closing the window keeps Purple Plunder running in the **system tray**, so the channel monitor keeps recording. Click the tray icon to open it again; right-click it and choose **Quit** to exit. You can switch this off in **Preferences → Application → Minimize to system tray when closed**.
 
 ## Download (Linux AppImage)
 
@@ -58,6 +59,8 @@ In Dolphin you can also right-click the file, open **Properties → Permissions*
 - Runs without `libfuse2`, which current distributions no longer install by default
 - To get a Purple Plunder entry in the application launcher, use an AppImage manager such as [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) or [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher)
 
+Linux support targets **KDE Plasma**. GNOME is not supported: Purple Plunder may run there, but GNOME-specific issues and extensions (e.g. for tray icons) are out of scope. The system tray icon is Windows-only.
+
 KDE Plasma notes:
 
 - Folder and file pickers use the KDE file dialog (through xdg-desktop-portal-kde, installed with Plasma by default).
@@ -74,7 +77,8 @@ KDE Plasma notes:
 
 Good to know:
 
-- Purple Plunder has to stay open for the monitor to work.
+- Purple Plunder has to stay open for the monitor to work. To have it running all the time, turn on **Preferences → Application → Start with Windows** (on Linux: **Start when I sign in**), optionally with **Start minimized**. On Windows it then appears in Task Manager's Startup apps; on Linux it is added to your desktop's autostart (KDE Plasma: System Settings → Autostart).
+- Purple Plunder starts when you sign in, not before: it is a desktop app, not a background service. On an unattended PC or server, combine it with automatic sign-in.
 - The recording always starts from the beginning of the VOD, even if Purple Plunder notices the stream a little late.
 - Channels that don't save their broadcasts as VODs can't be recorded this way.
 - Recordings use your default download quality, folder and filename template from the preferences.
@@ -84,6 +88,15 @@ Good to know:
 ## How it is so fast
 
 Most VOD downloaders let FFmpeg download the video, which rarely gets anywhere near the speed of your internet connection. Purple Plunder doesn't use FFmpeg for downloading at all. It downloads the small video chunks of a VOD in parallel, then FFmpeg only merges them into a single video file.
+
+## Platform support
+
+| Platform | Status |
+|---|---|
+| Windows 10/11, Windows Server (64 bit) | Supported (main platform) |
+| Linux (x86_64) with KDE Plasma | Supported as an AppImage |
+| GNOME | Not supported |
+| macOS | Not supported |
 
 ## Building from source
 

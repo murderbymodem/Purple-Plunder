@@ -23,6 +23,7 @@ namespace PurplePlunder.Services.Modules
             Bind<IAuthListener>().To<AuthListener>().InSingletonScope();
             Bind<IThemeService>().To<ThemeService>().InSingletonScope();
             Bind<IChannelMonitorService>().To<ChannelMonitorService>().InSingletonScope();
+            Bind<IAutostartService>().To<AutostartService>().InSingletonScope();
         }
 
         #endregion Methods

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Windows.Input;
 using PurplePlunder.Core.Models;
 using PurplePlunder.Gui.Interfaces;
@@ -55,7 +55,9 @@ namespace PurplePlunder.Gui.ViewModels
             {
                 lock (_commandLockObject)
                 {
-                    Process.Start(UpdateInfo.DownloadUrl);
+                    // UseShellExecute opens the release page in the default browser; without it .NET
+                    // tries to run the URL as a program and throws
+                    Process.Start(new ProcessStartInfo(UpdateInfo.DownloadUrl) { UseShellExecute = true });
                 }
             }
             catch (Exception ex)

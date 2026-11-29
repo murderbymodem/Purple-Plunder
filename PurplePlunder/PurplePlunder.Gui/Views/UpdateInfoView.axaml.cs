@@ -1,5 +1,4 @@
-﻿using Avalonia.Controls;
-using PurplePlunder.Shared.Extensions;
+using Avalonia.Controls;
 using PurplePlunder.Shared.Reflection;
 
 namespace PurplePlunder.Gui.Views
@@ -8,9 +7,10 @@ namespace PurplePlunder.Gui.Views
     {
         public UpdateInfoView()
         {
-            AssemblyUtil au = AssemblyUtil.Get;
+            // Without this the window opens empty: its content is defined in UpdateInfoView.axaml
+            InitializeComponent();
 
-            Title = au.GetProductName() + " " + au.GetAssemblyVersion().Trim();
+            Title = AssemblyUtil.Get.GetProductName() + " - Update Available";
         }
     }
 }

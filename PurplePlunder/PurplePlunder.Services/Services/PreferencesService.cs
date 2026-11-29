@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -29,6 +29,9 @@ namespace PurplePlunder.Services.Services
 
         private const string APP_THEME = "Theme";
         private const string APP_CHECKFORUPDATES_EL = "CheckForUpdates";
+        private const string APP_STARTWITHSYSTEM_EL = "StartWithSystem";
+        private const string APP_STARTMINIMIZED_EL = "StartMinimized";
+        private const string APP_CLOSETOTRAY_EL = "CloseToTray";
         private const string APP_SHOWDONATIONBUTTON_EL = "ShowDonationButton";
 
         private const string SEARCH_EL = "Search";
@@ -61,6 +64,7 @@ namespace PurplePlunder.Services.Services
 
         private readonly IFolderService _folderService;
         private readonly IEventAggregator _eventAggregator;
+        private readonly IAutostartService _autostartService;
 
         private Preferences _currentPreferences;
         private readonly Version _tlVersion;
@@ -71,10 +75,12 @@ namespace PurplePlunder.Services.Services
 
         #region Constructors
 
-        public PreferencesService(IFolderService folderService, IEventAggregator eventAggregator)
+        public PreferencesService(IFolderService folderService, IEventAggregator eventAggregator,
+            IAutostartService autostartService)
         {
             _folderService = folderService;
             _eventAggregator = eventAggregator;
+            _autostartService = autostartService;
 
             _tlVersion = AssemblyUtil.Get.GetAssemblyVersion().Trim();
             _commandLockObject = new object();
@@ -156,6 +162,18 @@ namespace PurplePlunder.Services.Services
                 XElement appCheckForUpdatesEl = new XElement(APP_CHECKFORUPDATES_EL);
                 appCheckForUpdatesEl.SetValue(preferences.AppCheckForUpdates);
                 appEl.Add(appCheckForUpdatesEl);
+
+                XElement appStartWithSystemEl = new XElement(APP_STARTWITHSYSTEM_EL);
+                appStartWithSystemEl.SetValue(preferences.AppStartWithSystem);
+                appEl.Add(appStartWithSystemEl);
+
+                XElement appStartMinimizedEl = new XElement(APP_STARTMINIMIZED_EL);
+                appStartMinimizedEl.SetValue(preferences.AppStartMinimized);
+                appEl.Add(appStartMinimizedEl);
+
+                XElement appCloseToTrayEl = new XElement(APP_CLOSETOTRAY_EL);
+                appCloseToTrayEl.SetValue(preferences.AppCloseToTray);
+                appEl.Add(appCloseToTrayEl);
 
                 XElement themeEl = new XElement(APP_THEME);
                 themeEl.SetValue(preferences.Theme);
@@ -266,6 +284,12 @@ namespace PurplePlunder.Services.Services
 
                 _currentPreferences = preferences;
 
+                // Keep the system's autostart entry in line with the preference
+                if (_autostartService.IsSupported)
+                {
+                    _autostartService.Apply(preferences.AppStartWithSystem, preferences.AppStartMinimized);
+                }
+
                 _eventAggregator.GetEvent<PreferencesSavedEvent>().Publish();
             }
         }
@@ -308,6 +332,48 @@ namespace PurplePlunder.Services.Services
                                 try
                                 {
                                     preferences.AppCheckForUpdates = appCheckForUpdatesEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement appStartWithSystemEl = appEl.Element(APP_STARTWITHSYSTEM_EL);
+
+                            if (appStartWithSystemEl != null)
+                            {
+                                try
+                                {
+                                    preferences.AppStartWithSystem = appStartWithSystemEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement appStartMinimizedEl = appEl.Element(APP_STARTMINIMIZED_EL);
+
+                            if (appStartMinimizedEl != null)
+                            {
+                                try
+                                {
+                                    preferences.AppStartMinimized = appStartMinimizedEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement appCloseToTrayEl = appEl.Element(APP_CLOSETOTRAY_EL);
+
+                            if (appCloseToTrayEl != null)
+                            {
+                                try
+                                {
+                                    preferences.AppCloseToTray = appCloseToTrayEl.GetValueAsBool();
                                 }
                                 catch
                                 {
@@ -625,6 +691,9 @@ namespace PurplePlunder.Services.Services
             {
                 Version = _tlVersion,
                 AppCheckForUpdates = true,
+                AppStartWithSystem = false,
+                AppStartMinimized = true,
+                AppCloseToTray = true,
                 AppShowDonationButton = true,
                 SearchChannelName = null,
                 SearchVideoType = VideoType.Broadcast,

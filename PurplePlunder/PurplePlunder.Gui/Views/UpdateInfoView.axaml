@@ -1,4 +1,4 @@
-﻿<Window x:Class="PurplePlunder.Gui.Views.UpdateInfoView"
+<Window x:Class="PurplePlunder.Gui.Views.UpdateInfoView"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:viewModels="clr-namespace:PurplePlunder.Gui.ViewModels"
@@ -15,7 +15,9 @@
     </Design.DataContext>
     <Window.Styles>
         <Style Selector="Button.hyperlink">
-            <Setter Property="Foreground" Value="Blue" />
+            <Setter Property="Foreground">
+                <SolidColorBrush Color="{DynamicResource HyperlinkForegroundColor}" />
+            </Setter>
             <Setter Property="Padding" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="BorderThickness" Value="0" />
