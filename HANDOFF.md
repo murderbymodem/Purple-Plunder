@@ -9,7 +9,7 @@ project is built and released, and the decisions that shaped it. User-facing doc
 | Platform | Status |
 |---|---|
 | Windows 10/11, Windows Server (x64) | **Primary platform.** Self-contained single-file `PurplePlunder.exe` + `ffmpeg.exe` in a zip. |
-| Linux (x86_64) | **Supported as an AppImage**, built and tested with **KDE Plasma** in mind (X11 and Wayland/XWayland). |
+| Linux (x86_64) | **Supported as an AppImage**, built for **KDE Plasma** (X11 and Wayland/XWayland). **Main targets: Bazzite and CachyOS.** The AppImage bundles .NET and FFmpeg, so it does not depend on distribution packages. |
 | GNOME | **Out of scope.** No GNOME-specific support, workarounds or extensions (e.g. for tray icons). The app may run there, but issues that only affect GNOME are not worked on. |
 | macOS | Not supported. |
 
@@ -44,13 +44,36 @@ Platform-specific features:
   The workflow sets the version from the tag and publishes `PurplePlunder-vX.Y.Z-win-x64.zip` and
   `PurplePlunder-X.Y.Z-x86_64.AppImage` in one GitHub release. The in-app update checker compares against the
   latest non-prerelease release, so the tag must be higher than the previous one.
-- FFmpeg is not stored in git. Both scripts pin a version and SHA-256:
-  Windows: gyan.dev "essentials" build from the GyanD/codexffmpeg GitHub archive. Linux: John Van Sickle's static
-  build, downloaded from the byte-identical copy in the eugeneware/ffmpeg-static GitHub releases, with
-  johnvansickle.com as a fallback. That site sometimes refuses GitHub's runners or serves other content, so
-  release builds must not depend on it.
+- **FFmpeg** (see the section below) is not stored in git; builds download the pinned builds from this
+  repository's `ffmpeg-mirror` release.
 - After changing NuGet dependencies, regenerate `THIRD-PARTY-NOTICES.md` with
   `scripts/generate-third-party-notices.py` (after `dotnet restore ... -r win-x64`).
+
+## FFmpeg builds
+
+Purple Plunder ships FFmpeg as a separate program, from providers listed on https://ffmpeg.org/download.html:
+
+- Windows: gyan.dev "essentials" build (from gyan's permanent GitHub archive, GyanD/codexffmpeg)
+- Linux: BtbN FFmpeg-Builds, `linux64-gpl` static build. Only needs glibc 2.28+, so it runs on Bazzite, CachyOS
+  and any current distribution. Distribution packages were not used: the AppImage has to work on Fedora-based
+  (Bazzite) and Arch-based (CachyOS) systems alike.
+
+How it is kept reliable:
+
+1. `packaging/ffmpeg.json` pins each build: file, upstream URL, SHA-256 and the paths inside the archive.
+2. Our copy: the `ffmpeg-mirror` pre-release in this repository holds the pinned files (the in-app update checker
+   ignores pre-releases). `scripts/ffmpeg.py fetch linux` and `scripts/get-ffmpeg.ps1` download from it first and
+   only fall back to the upstream URL; every download is checked against the SHA-256.
+3. The `ffmpeg-mirror` job of the release workflow uploads any pinned file the mirror is missing, so a fresh
+   pin is mirrored on the next release or manual run.
+4. `.github/workflows/ffmpeg-update.yml` runs weekly (and manually): if gyan.dev or BtbN has a newer FFmpeg
+   version, it verifies the build, adds it to the mirror, updates the pins on a branch, starts a build of that
+   branch and opens a pull request. Nothing changes for releases until that pull request is merged. Opening the
+   pull request needs **Settings → Actions → General → "Allow GitHub Actions to create and approve pull
+   requests"**; without it the workflow leaves the branch and a link in its summary.
+
+Why: upstream files disappear or change (gyan.dev keeps only its newest build, BtbN rebuilds `latest` daily and
+prunes old dated builds, johnvansickle.com refused GitHub's runners), which broke the v4.3.0 release.
 
 ## Key decisions
 

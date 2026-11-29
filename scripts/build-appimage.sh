@@ -2,7 +2,7 @@
 # Builds Purple Plunder as a Linux AppImage.
 #
 # Usage (from the repository root):  scripts/build-appimage.sh [--appdir-only] [version]
-# Requires the .NET 10 SDK, curl and tar. Produces PurplePlunder-<version>-x86_64.AppImage.
+# Requires the .NET 10 SDK and Python 3. Produces PurplePlunder-<version>-x86_64.AppImage.
 # --appdir-only stops after assembling build/appimage/PurplePlunder.AppDir (no packing).
 set -euo pipefail
 
@@ -26,7 +26,8 @@ dotnet publish "$ROOT/PurplePlunder/PurplePlunder/PurplePlunder.csproj" \
 rm -f "$LIB"/*.pdb "$LIB"/ffmpeg.exe
 
 # 2. FFmpeg next to the application, where Purple Plunder looks for it first
-[ -x "$ROOT/PurplePlunder/Libraries/linux/ffmpeg" ] || "$ROOT/scripts/get-ffmpeg-linux.sh"
+#    (pinned in packaging/ffmpeg.json; skips the download when that build is already in place)
+"$ROOT/scripts/get-ffmpeg-linux.sh"
 install -m 755 "$ROOT/PurplePlunder/Libraries/linux/ffmpeg" "$LIB/ffmpeg"
 
 # 3. Desktop integration
@@ -58,9 +59,9 @@ fi
 # 6. Pack. The current appimagetool uses the static AppImage runtime, so the result runs without
 #    libfuse2, which recent distributions (Kubuntu 24.04, Fedora KDE, ...) no longer install by default.
 TOOL="$BUILD/appimagetool"
-curl -fsSL -o "$TOOL" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+# Pinned by checksum in packaging/ffmpeg.json and mirrored in this repository, like FFmpeg
+python3 "$ROOT/scripts/ffmpeg.py" fetch-file appimagetool "$TOOL"
 chmod +x "$TOOL"
-echo "appimagetool sha256: $(sha256sum "$TOOL" | cut -d' ' -f1)"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$TOOL" --no-appstream "$APPDIR" "$OUTPUT"
 
 echo "Built $OUTPUT"

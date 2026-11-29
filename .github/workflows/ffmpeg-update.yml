@@ -1,0 +1,57 @@
+name: FFmpeg update check
+
+# Weekly: looks for a newer FFmpeg version at the pinned providers (gyan.dev for Windows, BtbN for Linux).
+# When one is found it is verified, added to the ffmpeg-mirror release, and a pull request updates
+# packaging/ffmpeg.json. Release builds keep using the current pins until that pull request is merged.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check for newer FFmpeg builds
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ffmpeg.py check-updates
+
+      - name: Open pull request
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
+        run: |
+          branch="ffmpeg-update/$(date -u +%Y-%m-%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add packaging/ffmpeg.json
+          git commit -m "Update FFmpeg" -m "$SUMMARY"
+          git push origin "$branch"
+
+          body="Newer FFmpeg builds were found, verified and added to the ffmpeg-mirror release:
+
+          $SUMMARY
+
+          A build of both packages with the new FFmpeg was started for this branch (Release workflow, manual run).
+          Merge when it passes. Opened by the FFmpeg update check workflow."
+
+          # Pull requests opened with the workflow token don't start other workflows, so start the build directly
+          gh workflow run release.yml --ref "$branch" || echo "::warning::Could not start the build for $branch"
+
+          if ! gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" \
+                 --title "Update FFmpeg" --body "$body"; then
+            echo "::warning::Could not open a pull request. Enable 'Allow GitHub Actions to create and approve pull requests' in Settings -> Actions -> General, or open one for branch $branch by hand."
+            echo "Branch **$branch** has the update. Open a pull request: ${{ github.server_url }}/${{ github.repository }}/compare/$branch" >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -94,7 +94,7 @@ Most VOD downloaders let FFmpeg download the video, which rarely gets anywhere n
 | Platform | Status |
 |---|---|
 | Windows 10/11, Windows Server (64 bit) | Supported (main platform) |
-| Linux (x86_64) with KDE Plasma | Supported as an AppImage |
+| Linux (x86_64) with KDE Plasma, e.g. Bazzite and CachyOS | Supported as an AppImage |
 | GNOME | Not supported |
 | macOS | Not supported |
 
@@ -102,7 +102,7 @@ Most VOD downloaders let FFmpeg download the video, which rarely gets anywhere n
 
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and PowerShell.
 
-FFmpeg is not stored in the repository. Download the pinned, checksum-verified build once:
+FFmpeg is not stored in the repository. Download the pinned, checksum-verified build (pinned in `packaging/ffmpeg.json`, see [HANDOFF.md](HANDOFF.md)):
 
 ```bash
 pwsh scripts/get-ffmpeg.ps1
@@ -114,7 +114,7 @@ Then build:
 dotnet publish PurplePlunder/PurplePlunder/PurplePlunder.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
 ```
 
-To build the Linux AppImage (needs the .NET 10 SDK, `curl` and `tar`):
+To build the Linux AppImage (needs the .NET 10 SDK, Python 3 and `curl`):
 
 ```bash
 scripts/build-appimage.sh
