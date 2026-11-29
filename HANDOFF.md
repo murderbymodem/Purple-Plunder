@@ -39,12 +39,16 @@ Platform-specific features:
 - Pull requests: the workflow builds the Windows zip and the AppImage as artifacts (no release).
   Both jobs are expected to finish with **0 warnings**.
 - Release: bump `AssemblyFileVersion` in `PurplePlunder/GlobalAssemblyInfo.cs`, merge, push a tag `vX.Y.Z`.
+  If a release build fails, release the fix as the next patch version rather than moving a published tag, and
+  delete any GitHub release that was created without files (the update checker would point users to it).
   The workflow sets the version from the tag and publishes `PurplePlunder-vX.Y.Z-win-x64.zip` and
   `PurplePlunder-X.Y.Z-x86_64.AppImage` in one GitHub release. The in-app update checker compares against the
   latest non-prerelease release, so the tag must be higher than the previous one.
 - FFmpeg is not stored in git. Both scripts pin a version and SHA-256:
-  Windows: gyan.dev "essentials" build from the GyanD/codexffmpeg GitHub archive; Linux: johnvansickle.com
-  static build (cached in GitHub Actions because that site is sometimes unreachable from GitHub's runners).
+  Windows: gyan.dev "essentials" build from the GyanD/codexffmpeg GitHub archive. Linux: John Van Sickle's static
+  build, downloaded from the byte-identical copy in the eugeneware/ffmpeg-static GitHub releases, with
+  johnvansickle.com as a fallback. That site sometimes refuses GitHub's runners or serves other content, so
+  release builds must not depend on it.
 - After changing NuGet dependencies, regenerate `THIRD-PARTY-NOTICES.md` with
   `scripts/generate-third-party-notices.py` (after `dotnet restore ... -r win-x64`).
 

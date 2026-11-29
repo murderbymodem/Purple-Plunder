@@ -109,7 +109,8 @@ def main():
       "(https://www.gyan.dev/ffmpeg/builds/, archived at https://github.com/GyanD/codexffmpeg/releases), "
       "fetched by `scripts/get-ffmpeg.ps1`.")
     w("- **Linux** (`ffmpeg` inside the AppImage): static build by John Van Sickle "
-      "(https://johnvansickle.com/ffmpeg/), fetched by `scripts/get-ffmpeg-linux.sh`.\n")
+      "(https://johnvansickle.com/ffmpeg/), fetched by `scripts/get-ffmpeg-linux.sh` from an identical copy at "
+      "https://github.com/eugeneware/ffmpeg-static/releases.\n")
     w("The license text and the build information of each build, including the version of FFmpeg and of every "
       "included library, ship as `licenses/ffmpeg-LICENSE.txt` and `licenses/ffmpeg-README.txt` (in the AppImage "
       "under `usr/share/doc/purple-plunder/licenses/`).\n")
