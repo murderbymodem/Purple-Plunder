@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -31,6 +31,10 @@ namespace PurplePlunder.Core.Models
         private Version _version;
 
         private bool _appCheckForUpdates;
+
+        private bool _appStartWithSystem;
+
+        private bool _appStartMinimized;
 
         private bool _appShowDonationButton;
 
@@ -82,6 +86,24 @@ namespace PurplePlunder.Core.Models
         {
             get { return _appCheckForUpdates; }
             set { SetProperty(ref _appCheckForUpdates, value); }
+        }
+
+        /// <summary>
+        /// Start Purple Plunder when the user signs in
+        /// </summary>
+        public bool AppStartWithSystem
+        {
+            get { return _appStartWithSystem; }
+            set { SetProperty(ref _appStartWithSystem, value); }
+        }
+
+        /// <summary>
+        /// Start minimized when started at sign-in
+        /// </summary>
+        public bool AppStartMinimized
+        {
+            get { return _appStartMinimized; }
+            set { SetProperty(ref _appStartMinimized, value); }
         }
 
         public bool AppShowDonationButton
@@ -322,6 +344,8 @@ namespace PurplePlunder.Core.Models
             {
                 Version = Version,
                 AppCheckForUpdates = AppCheckForUpdates,
+                AppStartWithSystem = AppStartWithSystem,
+                AppStartMinimized = AppStartMinimized,
                 AppShowDonationButton = AppShowDonationButton,
                 MiscUseExternalPlayer = MiscUseExternalPlayer,
                 MiscExternalPlayer = MiscExternalPlayer,

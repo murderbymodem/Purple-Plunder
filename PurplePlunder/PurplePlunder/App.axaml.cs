@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -6,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Ninject;
+using PurplePlunder.Core.Models;
 using PurplePlunder.Gui.Modules;
 using PurplePlunder.Gui.ViewModels;
 using PurplePlunder.Gui.Views;
@@ -92,10 +94,37 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.Exit += OnExit;
+
+            // Started at sign-in with "start minimized" enabled
+            MainWindow.StartMinimized = desktop.Args != null && desktop.Args.Contains("--minimized");
+
+            RefreshAutostartEntry(preferencesService);
+
             desktop.MainWindow = _kernel.Get<MainWindow>();
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// Points the autostart entry at the current executable, so moving or updating the app keeps it working
+    /// </summary>
+    private void RefreshAutostartEntry(IPreferencesService preferencesService)
+    {
+        try
+        {
+            Preferences prefs = preferencesService.CurrentPreferences;
+            IAutostartService autostartService = _kernel.Get<IAutostartService>();
+
+            if (prefs.AppStartWithSystem && autostartService.IsSupported)
+            {
+                autostartService.Apply(true, prefs.AppStartMinimized);
+            }
+        }
+        catch
+        {
+            // Not critical, the entry from the last save is still there
+        }
     }
 
     private void SetTheme(string name)

@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using PurplePlunder.Core.Models;
@@ -22,6 +22,11 @@ namespace PurplePlunder.Gui.Views
         #endregion Fields
 
         #region Constructors
+
+        /// <summary>
+        /// Set when Purple Plunder was started at sign-in with "start minimized" enabled
+        /// </summary>
+        public static bool StartMinimized { get; set; }
 
         public MainWindow(
             MainWindowVM viewModel,
@@ -56,6 +61,11 @@ namespace PurplePlunder.Gui.Views
                 }
 
                 LoadWindowState();
+
+                if (StartMinimized)
+                {
+                    WindowState = WindowState.Minimized;
+                }
             };
 
             Activated += (s, e) =>

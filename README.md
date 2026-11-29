@@ -74,7 +74,8 @@ KDE Plasma notes:
 
 Good to know:
 
-- Purple Plunder has to stay open for the monitor to work.
+- Purple Plunder has to stay open for the monitor to work. To have it running all the time, turn on **Preferences → Application → Start with Windows** (on Linux: **Start when I sign in**), optionally with **Start minimized**. On Windows it then appears in Task Manager's Startup apps; on Linux it is added to your desktop's autostart (KDE Plasma: System Settings → Autostart).
+- Purple Plunder starts when you sign in, not before: it is a desktop app, not a background service. On an unattended PC or server, combine it with automatic sign-in.
 - The recording always starts from the beginning of the VOD, even if Purple Plunder notices the stream a little late.
 - Channels that don't save their broadcasts as VODs can't be recorded this way.
 - Recordings use your default download quality, folder and filename template from the preferences.
