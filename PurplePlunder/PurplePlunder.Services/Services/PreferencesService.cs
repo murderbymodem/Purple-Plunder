@@ -31,6 +31,7 @@ namespace PurplePlunder.Services.Services
         private const string APP_CHECKFORUPDATES_EL = "CheckForUpdates";
         private const string APP_STARTWITHSYSTEM_EL = "StartWithSystem";
         private const string APP_STARTMINIMIZED_EL = "StartMinimized";
+        private const string APP_CLOSETOTRAY_EL = "CloseToTray";
         private const string APP_SHOWDONATIONBUTTON_EL = "ShowDonationButton";
 
         private const string SEARCH_EL = "Search";
@@ -169,6 +170,10 @@ namespace PurplePlunder.Services.Services
                 XElement appStartMinimizedEl = new XElement(APP_STARTMINIMIZED_EL);
                 appStartMinimizedEl.SetValue(preferences.AppStartMinimized);
                 appEl.Add(appStartMinimizedEl);
+
+                XElement appCloseToTrayEl = new XElement(APP_CLOSETOTRAY_EL);
+                appCloseToTrayEl.SetValue(preferences.AppCloseToTray);
+                appEl.Add(appCloseToTrayEl);
 
                 XElement themeEl = new XElement(APP_THEME);
                 themeEl.SetValue(preferences.Theme);
@@ -355,6 +360,20 @@ namespace PurplePlunder.Services.Services
                                 try
                                 {
                                     preferences.AppStartMinimized = appStartMinimizedEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
+
+                            XElement appCloseToTrayEl = appEl.Element(APP_CLOSETOTRAY_EL);
+
+                            if (appCloseToTrayEl != null)
+                            {
+                                try
+                                {
+                                    preferences.AppCloseToTray = appCloseToTrayEl.GetValueAsBool();
                                 }
                                 catch
                                 {
@@ -674,6 +693,7 @@ namespace PurplePlunder.Services.Services
                 AppCheckForUpdates = true,
                 AppStartWithSystem = false,
                 AppStartMinimized = true,
+                AppCloseToTray = true,
                 AppShowDonationButton = true,
                 SearchChannelName = null,
                 SearchVideoType = VideoType.Broadcast,

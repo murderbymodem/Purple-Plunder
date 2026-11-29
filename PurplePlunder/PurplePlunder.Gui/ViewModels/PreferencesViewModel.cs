@@ -81,6 +81,12 @@ namespace PurplePlunder.Gui.ViewModels
 
         public bool AutostartSupported => _autostartService.IsSupported;
 
+        public bool TraySupported => OperatingSystem.IsWindows();
+
+        public string StartMinimizedHelp => OperatingSystem.IsWindows()
+            ? "When started at sign-in, Purple Plunder starts in the system tray. Starting it yourself always opens the window."
+            : "When started at sign-in, Purple Plunder starts minimized to the taskbar. Starting it yourself always opens the window.";
+
         public string StartWithSystemText => OperatingSystem.IsWindows()
             ? "Start with Windows"
             : "Start when I sign in";

@@ -36,6 +36,8 @@ namespace PurplePlunder.Core.Models
 
         private bool _appStartMinimized;
 
+        private bool _appCloseToTray;
+
         private bool _appShowDonationButton;
 
         private RangeObservableCollection<string> _searchFavouriteChannels;
@@ -104,6 +106,15 @@ namespace PurplePlunder.Core.Models
         {
             get { return _appStartMinimized; }
             set { SetProperty(ref _appStartMinimized, value); }
+        }
+
+        /// <summary>
+        /// Windows: closing the window keeps Purple Plunder running in the system tray
+        /// </summary>
+        public bool AppCloseToTray
+        {
+            get { return _appCloseToTray; }
+            set { SetProperty(ref _appCloseToTray, value); }
         }
 
         public bool AppShowDonationButton
@@ -346,6 +357,7 @@ namespace PurplePlunder.Core.Models
                 AppCheckForUpdates = AppCheckForUpdates,
                 AppStartWithSystem = AppStartWithSystem,
                 AppStartMinimized = AppStartMinimized,
+                AppCloseToTray = AppCloseToTray,
                 AppShowDonationButton = AppShowDonationButton,
                 MiscUseExternalPlayer = MiscUseExternalPlayer,
                 MiscExternalPlayer = MiscExternalPlayer,

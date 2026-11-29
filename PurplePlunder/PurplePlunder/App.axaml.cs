@@ -24,6 +24,7 @@ public partial class App : Application
     private readonly Mutex _singletonMutex;
 
     private IKernel _kernel;
+    private PurplePlunder.Gui.Services.TrayIconManager _trayIconManager;
     private Dictionary<string, ResourceDictionary> _themes;
     private ResourceDictionary _sharedResources;
 
@@ -43,6 +44,8 @@ public partial class App : Application
     private void OnExit(object sender,
         ControlledApplicationLifetimeExitEventArgs controlledApplicationLifetimeExitEventArgs)
     {
+        _trayIconManager?.Dispose();
+
         if (_singletonMutex != null)
         {
             _singletonMutex.Dispose();
@@ -100,7 +103,25 @@ public partial class App : Application
 
             RefreshAutostartEntry(preferencesService);
 
+            // System tray icon (Windows): closing the window keeps Purple Plunder running there
+            MainWindow.TrayIconAvailable = OperatingSystem.IsWindows();
+
             desktop.MainWindow = _kernel.Get<MainWindow>();
+
+            if (MainWindow.TrayIconAvailable)
+            {
+                try
+                {
+                    _trayIconManager = new PurplePlunder.Gui.Services.TrayIconManager(
+                        (MainWindow)desktop.MainWindow, _kernel.Get<MainWindowVM>(),
+                        _kernel.Get<IDownloadService>(), _kernel.Get<IChannelMonitorService>());
+                }
+                catch
+                {
+                    // Without a tray icon closing the window quits, as before
+                    MainWindow.TrayIconAvailable = false;
+                }
+            }
         }
 
         base.OnFrameworkInitializationCompleted();

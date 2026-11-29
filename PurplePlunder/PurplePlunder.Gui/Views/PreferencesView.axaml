@@ -49,12 +49,34 @@
                     <RowDefinition SharedSizeGroup="r1" />
                     <RowDefinition Height="10" />
                     <RowDefinition SharedSizeGroup="r1" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition SharedSizeGroup="r1" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="15" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+
+                <CheckBox Grid.Row="8" Grid.Column="0" Content="Minimize to system tray when closed"
+                          IsVisible="{Binding TraySupported}"
+                          IsChecked="{Binding CurrentPreferences.AppCloseToTray}" VerticalAlignment="Center"
+                          HorizontalAlignment="Left" />
+                <avalonia:Icon Grid.Row="8" Grid.Column="2" Classes="Img_Help" Value="fa-solid fa-circle-question"
+                               IsVisible="{Binding TraySupported}">
+                    <ToolTip.Tip>
+                        <ToolTip Width="350">
+                            <StackPanel>
+                                <TextBlock Classes="TlToolTipHeadlineText" Text="Minimize to System Tray" />
+                                <TextBlock TextAlignment="Justify" TextWrapping="Wrap">
+                                    Closing the window keeps Purple Plunder running in the system tray, so the
+                                    channel monitor keeps recording. Click the tray icon to open the window again,
+                                    or right-click it and choose Quit to exit.
+                                </TextBlock>
+                            </StackPanel>
+                        </ToolTip>
+                    </ToolTip.Tip>
+                </avalonia:Icon>
 
                 <CheckBox Grid.Row="4" Grid.Column="0" Content="{Binding StartWithSystemText}"
                           IsVisible="{Binding AutostartSupported}"
@@ -87,10 +109,8 @@
                         <ToolTip Width="350">
                             <StackPanel>
                                 <TextBlock Classes="TlToolTipHeadlineText" Text="Start Minimized" />
-                                <TextBlock TextAlignment="Justify" TextWrapping="Wrap">
-                                    When started at sign-in, Purple Plunder starts minimized to the taskbar.
-                                    Starting it yourself always opens the window.
-                                </TextBlock>
+                                <TextBlock TextAlignment="Justify" TextWrapping="Wrap"
+                                           Text="{Binding StartMinimizedHelp}" />
                             </StackPanel>
                         </ToolTip>
                     </ToolTip.Tip>
