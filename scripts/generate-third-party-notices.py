@@ -108,8 +108,10 @@ def main():
     w("- **Windows** (`ffmpeg.exe` in the release zip): FFmpeg \"essentials\" build by gyan.dev "
       "(https://www.gyan.dev/ffmpeg/builds/, archived at https://github.com/GyanD/codexffmpeg/releases), "
       "fetched by `scripts/get-ffmpeg.ps1`.")
-    w("- **Linux** (`ffmpeg` inside the AppImage): static build by John Van Sickle "
-      "(https://johnvansickle.com/ffmpeg/), fetched by `scripts/get-ffmpeg-linux.sh`.\n")
+    w("- **Linux** (`ffmpeg` inside the AppImage): `linux64-gpl` static build by BtbN "
+      "(https://github.com/BtbN/FFmpeg-Builds), fetched by `scripts/ffmpeg.py`.\n")
+    w("Both builds are pinned in `packaging/ffmpeg.json` and mirrored in this repository's `ffmpeg-mirror` "
+      "release.\n")
     w("The license text and the build information of each build, including the version of FFmpeg and of every "
       "included library, ship as `licenses/ffmpeg-LICENSE.txt` and `licenses/ffmpeg-README.txt` (in the AppImage "
       "under `usr/share/doc/purple-plunder/licenses/`).\n")

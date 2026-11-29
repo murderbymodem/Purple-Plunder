@@ -1,0 +1,34 @@
+{
+  "_comment": "Pinned FFmpeg builds shipped with Purple Plunder. Builds download them from the 'mirrorTag' pre-release in this repository and verify sha256; the upstream url is only a fallback. The release workflow uploads missing files to the mirror, and the weekly ffmpeg-update workflow opens a pull request when a newer FFmpeg version is available. See HANDOFF.md. Also pins appimagetool, the tool that packs the AppImage.",
+  "repository": "murderbymodem/Purple-Plunder",
+  "mirrorTag": "ffmpeg-mirror",
+  "windows": {
+    "provider": "gyan.dev essentials build (listed on ffmpeg.org)",
+    "ffmpegVersion": "9.1",
+    "version": "9.1",
+    "file": "ffmpeg-9.1-essentials_build.zip",
+    "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+    "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+    "ffmpeg": "ffmpeg-9.1-essentials_build/bin/ffmpeg.exe",
+    "license": "ffmpeg-9.1-essentials_build/LICENSE",
+    "readme": "ffmpeg-9.1-essentials_build/README.txt"
+  },
+  "linux": {
+    "provider": "BtbN FFmpeg-Builds, linux64 GPL static build (listed on ffmpeg.org)",
+    "ffmpegVersion": "9.1",
+    "version": "9.1 (n9.1-6-gb2efecda3d, built 2026-11-28)",
+    "file": "ffmpeg-n9.1-6-gb2efecda3d-linux64-gpl-9.1.tar.xz",
+    "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-28-13-45/ffmpeg-n9.1-6-gb2efecda3d-linux64-gpl-9.1.tar.xz",
+    "sha256": "7d20703621dce99b9cf62c5594c0dac6dd7d9d026b82f56ff44182333d633ed0",
+    "ffmpeg": "ffmpeg-n9.1-6-gb2efecda3d-linux64-gpl-9.1/bin/ffmpeg",
+    "license": "ffmpeg-n9.1-6-gb2efecda3d-linux64-gpl-9.1/LICENSE.txt",
+    "readme": null,
+    "source": "FFmpeg source: https://github.com/FFmpeg/FFmpeg/commit/b2efecda3d (release/9.1 branch). Build scripts: https://github.com/BtbN/FFmpeg-Builds/tree/autobuild-2026-11-28-13-45. Needs glibc 2.28 or newer."
+  },
+  "appimagetool": {
+    "provider": "AppImage/appimagetool (continuous build, pinned by checksum)",
+    "file": "appimagetool-x86_64.AppImage",
+    "url": "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage",
+    "sha256": "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03"
+  }
+}
