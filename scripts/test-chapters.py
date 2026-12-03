@@ -2,12 +2,12 @@
 """Checks that the bundled FFmpeg writes long chapters correctly.
 
 Twitch streams often have one category for many hours. MP4 stores the length of each chapter as a 32-bit
-number of ticks, and FFmpeg 9.0+ picks a very fine tick for Twitch videos (1/720000 s), which corrupts
-chapters longer than about 1.6 hours. Purple Plunder passes "-movie_timescale 1000" for MP4 to avoid that
-(see ProcessingService.ConvertVideo). This test builds a 2.5-hour video like a Twitch download (H.264 with a
-90 kHz clock, 48 kHz AAC, MPEG-TS), adds a 2-hour chapter with the same arguments as the app, reads the
-chapters back and fails if they are wrong. It runs in CI for every build, so an FFmpeg update that breaks
-chapters is caught before it is released.
+number of ticks, and since FFmpeg 9.0 the tick is derived from the streams: 1/90000 s for MPEG-TS downloads
+(chapters over ~13 hours break) and 1/720000 s for the fMP4 1440p source and live recordings (chapters over
+~1.6 hours break). Purple Plunder passes "-movie_timescale 1000" for MP4 to avoid that (see
+ProcessingService.ConvertVideo). This test builds both kinds of source, adds a chapter longer than the limit
+with the same arguments as the app, reads the chapters back and fails if they are wrong. It runs in CI for
+every build, so an FFmpeg update that breaks chapters is caught before it is released.
 
 Usage: test-chapters.py <path to ffmpeg>
 """
@@ -18,8 +18,16 @@ import subprocess
 import sys
 import tempfile
 
-LENGTH = 9000  # seconds
-CHAPTERS = [(0, 1_800_000, "Just Chatting"), (1_800_000, 9_000_000, "Long Game = 2 hours; #1")]
+# name, source file, length in seconds, extra arguments for the source, chapters
+CASES = [
+    # Normal download: H.264 + AAC in MPEG-TS, both streams on a 90 kHz clock
+    ("ts", "source.ts", 54000, ["-ar", "8000"],
+     [(0, 1_800_000, "Just Chatting"), (1_800_000, 54_000_000, "Subathon = 14.5 hours; #1")]),
+    # 1440p source / live recording: fMP4 with a 90 kHz video and a 48 kHz audio track
+    ("fmp4", "source.mp4", 9000, ["-ar", "48000", "-video_track_timescale", "90000",
+                                  "-movflags", "frag_keyframe+empty_moov+default_base_moof"],
+     [(0, 1_800_000, "Just Chatting"), (1_800_000, 9_000_000, "Long Game = 2 hours; #1")]),
+]
 
 
 def run(ffmpeg, args):
@@ -56,35 +64,38 @@ def main():
     ffmpeg = os.path.abspath(sys.argv[1])
     print(run(ffmpeg, ["-version"]).splitlines()[0])
 
-    with tempfile.TemporaryDirectory() as tmp:
-        source = os.path.join(tmp, "source.ts")
-        run(ffmpeg, ["-f", "lavfi", "-i", f"color=c=black:s=16x16:r=1:d={LENGTH}",
-                     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", str(LENGTH),
-                     "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-b:a", "16k", source])
+    failed = []
+    for case, source_name, length, source_args, expected in CASES:
+        with tempfile.TemporaryDirectory() as tmp:
+            source = os.path.join(tmp, source_name)
+            run(ffmpeg, ["-f", "lavfi", "-i", f"color=c=black:s=16x16:r=1:d={length}",
+                         "-f", "lavfi", "-i", "anullsrc=cl=mono", "-t", str(length),
+                         "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-b:a", "16k",
+                         *source_args, source])
 
-        metadata = os.path.join(tmp, "metadata.txt")
-        with open(metadata, "w", encoding="utf-8", newline="\n") as f:
-            f.write(";FFMETADATA1\ntitle=Chapter test\n")
-            for start, end, title in CHAPTERS:
-                f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={start}\nEND={end}\ntitle={escape(title)}\n")
+            metadata = os.path.join(tmp, "metadata.txt")
+            with open(metadata, "w", encoding="utf-8", newline="\n") as f:
+                f.write(";FFMETADATA1\ntitle=Chapter test\n")
+                for start, end, title in expected:
+                    f.write(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={start}\nEND={end}\ntitle={escape(title)}\n")
 
-        failed = False
-        for ext, extra in (("mp4", ["-movie_timescale", "1000"]), ("mkv", []), ("mp4 without fix", [])):
-            output = os.path.join(tmp, "out." + ext.split()[0])
-            # Same arguments as ProcessingService.ConvertVideo
-            run(ffmpeg, ["-i", source, "-i", metadata, "-analyzeduration", "2147483647",
-                         "-probesize", "2147483647", "-c:v", "copy", "-c:a", "copy",
-                         "-map_metadata", "1", "-map_chapters", "1", *extra, output])
-            chapters = read_chapters(ffmpeg, output)
-            ok = chapters == CHAPTERS
-            if ext == "mp4 without fix":
-                print(f"{ext}: {'correct' if ok else 'corrupted (expected with FFmpeg 9.0+)'} {chapters}")
-            else:
-                print(f"{ext}: {'OK' if ok else 'WRONG'} {chapters}")
-                failed |= not ok
+            for ext, extra in (("mp4", ["-movie_timescale", "1000"]), ("mkv", []), ("mp4 without fix", [])):
+                output = os.path.join(tmp, "out." + ext.split()[0])
+                # Same arguments as ProcessingService.ConvertVideo
+                run(ffmpeg, ["-i", source, "-i", metadata, "-analyzeduration", "2147483647",
+                             "-probesize", "2147483647", "-c:v", "copy", "-c:a", "copy",
+                             "-map_metadata", "1", "-map_chapters", "1", *extra, output])
+                chapters = read_chapters(ffmpeg, output)
+                ok = chapters == expected
+                if ext == "mp4 without fix":
+                    print(f"{case} -> {ext}: {'correct' if ok else 'CORRUPTED (the fix is needed)'} {chapters}")
+                else:
+                    print(f"{case} -> {ext}: {'OK' if ok else 'WRONG'} {chapters}")
+                    if not ok:
+                        failed.append(f"{case} -> {ext}")
 
     if failed:
-        sys.exit(f"Chapters were not written correctly, expected {CHAPTERS}")
+        sys.exit(f"Chapters were not written correctly: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

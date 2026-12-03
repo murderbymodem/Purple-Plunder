@@ -170,9 +170,10 @@ namespace PurplePlunder.Services.Services
                 if (outputFile.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
                 {
                     // MP4 stores the length of each chapter as a 32-bit number of ticks of the movie timescale.
-                    // FFmpeg 9.0 and newer derive that timescale from the streams (1/720000 s for Twitch's 90 kHz
-                    // video and 48 kHz audio), which overflows for chapters longer than about 1.6 hours and corrupts
-                    // them. Milliseconds (FFmpeg's former default) last for 49 days.
+                    // FFmpeg 9.0 and newer derive that timescale from the streams: 1/90000 s for MPEG-TS downloads
+                    // (overflows after ~13 hours) and 1/720000 s for the fMP4 1440p source and live recordings
+                    // (90 kHz video + 48 kHz audio, overflows after ~1.6 hours), which corrupts longer chapters.
+                    // Milliseconds (FFmpeg's former default) last for 49 days.
                     psi.ArgumentList.Add("-movie_timescale");
                     psi.ArgumentList.Add("1000");
                 }

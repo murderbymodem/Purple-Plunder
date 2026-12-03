@@ -91,8 +91,9 @@ prunes old dated builds, johnvansickle.com refused GitHub's runners), which brok
   `<name>.recording.mp4` that is recovered on the next start if the app stops unexpectedly.
 - **Chapters**: category chapters come from Twitch's GQL `moments` (`VIDEO_CHAPTER_MARKERS`), are written to an
   FFmpeg metadata file and added during the remux (`-map_chapters`). For MP4 the app passes `-movie_timescale 1000`:
-  since FFmpeg 9.0 the MP4 muxer derives the movie timescale from the streams (1/720000 s for Twitch), and chapter
-  lengths are 32-bit, so chapters longer than ~1.6 hours were corrupted. `scripts/test-chapters.py` runs in CI
+  since FFmpeg 9.0 the MP4 muxer derives the movie timescale from the streams and chapter lengths are 32-bit, so
+  chapters longer than ~13 hours (MPEG-TS sources, 1/90000 s) or ~1.6 hours (fMP4 1440p source and live recordings,
+  1/720000 s) would be corrupted. `scripts/test-chapters.py` runs in CI
   against the bundled FFmpeg and fails the build if long chapters come out wrong (also guards FFmpeg update PRs).
   Chapters are fetched after the stream has ended for live captures. A failure to get chapters never fails a download.
 - **No re-encoding**: FFmpeg only remuxes (`-c copy`), so GPU encoding (AMF, NVENC) would not help.
