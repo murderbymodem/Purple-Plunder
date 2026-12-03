@@ -14,6 +14,7 @@ Usage: test-chapters.py <path to ffmpeg>
 
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -58,6 +59,56 @@ def read_chapters(ffmpeg, path):
     return chapters
 
 
+def mp4_chapter_track(path):
+    """Reads the chapter lengths straight from the MP4 chapter text track (timescale and the 32-bit sample
+    durations of its "stts" box). FFmpeg itself reads chapter starts from the Nero "chpl" box, which hides a
+    broken text track, but other players (e.g. on Windows) use the text track."""
+    data = open(path, "rb").read()
+    containers = {b"moov", b"trak", b"mdia", b"minf", b"stbl"}
+
+    def boxes(offset, end):
+        while offset + 8 <= end:
+            size, kind = struct.unpack(">I4s", data[offset:offset + 8])
+            header = 8
+            if size == 1:
+                size = struct.unpack(">Q", data[offset + 8:offset + 16])[0]
+                header = 16
+            elif size == 0:
+                size = end - offset
+            yield kind, offset + header, offset + size
+            offset += size
+
+    def find(offset, end, path_kinds):
+        for kind, start, stop in boxes(offset, end):
+            if kind == path_kinds[0]:
+                if len(path_kinds) == 1:
+                    return start, stop
+                if kind in containers:
+                    found = find(start, stop, path_kinds[1:])
+                    if found:
+                        return found
+        return None
+
+    moov = find(0, len(data), [b"moov"])
+    for kind, start, stop in boxes(*moov):
+        if kind != b"trak":
+            continue
+        hdlr = find(start, stop, [b"mdia", b"hdlr"])
+        if data[hdlr[0] + 8:hdlr[0] + 12] != b"text":
+            continue
+        mdhd = find(start, stop, [b"mdia", b"mdhd"])[0]
+        version = data[mdhd]
+        timescale = struct.unpack(">I", data[mdhd + (20 if version == 1 else 12):][:4])[0]
+        stts = find(start, stop, [b"mdia", b"minf", b"stbl", b"stts"])[0]
+        count = struct.unpack(">I", data[stts + 4:stts + 8])[0]
+        durations = []
+        for i in range(count):
+            samples, delta = struct.unpack(">II", data[stts + 8 + 8 * i:stts + 16 + 8 * i])
+            durations += [round(delta * 1000 / timescale)] * samples
+        return timescale, durations
+    return None, []
+
+
 def main():
     if len(sys.argv) != 2 or not os.path.isfile(sys.argv[1]):
         sys.exit(__doc__)
@@ -87,6 +138,11 @@ def main():
                              "-map_metadata", "1", "-map_chapters", "1", *extra, output])
                 chapters = read_chapters(ffmpeg, output)
                 ok = chapters == expected
+                if output.endswith(".mp4"):
+                    timescale, durations = mp4_chapter_track(output)
+                    expected_durations = [end - start for start, end, _ in expected]
+                    print(f"  chapter track 1/{timescale} s, lengths {durations} (expected {expected_durations})")
+                    ok = ok and durations == expected_durations
                 if ext == "mp4 without fix":
                     print(f"{case} -> {ext}: {'correct' if ok else 'CORRUPTED (the fix is needed)'} {chapters}")
                 else:
