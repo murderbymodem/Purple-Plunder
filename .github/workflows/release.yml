@@ -53,6 +53,10 @@ jobs:
         shell: pwsh
         run: ./scripts/get-ffmpeg.ps1
 
+      # Catches FFmpeg builds that would write broken chapters for long streams
+      - name: Test chapters with the bundled FFmpeg
+        run: python scripts/test-chapters.py PurplePlunder/Libraries/ffmpeg.exe
+
       - name: Publish
         run: >
           dotnet publish PurplePlunder/PurplePlunder/PurplePlunder.csproj
@@ -114,6 +118,10 @@ jobs:
           fi
           scripts/build-appimage.sh "$version"
           echo "APPIMAGE=PurplePlunder-$version-x86_64.AppImage" >> "$GITHUB_ENV"
+
+      # Catches FFmpeg builds that would write broken chapters for long streams
+      - name: Test chapters with the bundled FFmpeg
+        run: python3 scripts/test-chapters.py PurplePlunder/Libraries/linux/ffmpeg
 
       - uses: actions/upload-artifact@v7
         with:

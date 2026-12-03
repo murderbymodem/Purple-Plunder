@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -51,6 +51,7 @@ namespace PurplePlunder.Services.Services
         private const string DOWNLOAD_SUBFOLDERSFORFAV_EL = "SubfoldersForFav";
         private const string DOWNLOAD_REMOVECOMPLETED_EL = "RemoveCompleted";
         private const string DOWNLOAD_DISABLECONVERSION_EL = "DisableConversion";
+        private const string DOWNLOAD_EMBEDCHAPTERS_EL = "EmbedChapters";
 
         private const string MISC_EL = "Misc";
         private const string MISC_USEEXTERNALPLAYER_EL = "UseExternalPlayer";
@@ -257,6 +258,10 @@ namespace PurplePlunder.Services.Services
                 XElement downloadDisableConversionEl = new XElement(DOWNLOAD_DISABLECONVERSION_EL);
                 downloadDisableConversionEl.SetValue(preferences.DownloadDisableConversion);
                 downloadEl.Add(downloadDisableConversionEl);
+
+                XElement downloadEmbedChaptersEl = new XElement(DOWNLOAD_EMBEDCHAPTERS_EL);
+                downloadEmbedChaptersEl.SetValue(preferences.DownloadEmbedChapters);
+                downloadEl.Add(downloadEmbedChaptersEl);
 
                 // Miscellanious
                 XElement miscUseExternalPlayerEl = new XElement(MISC_USEEXTERNALPLAYER_EL);
@@ -644,6 +649,20 @@ namespace PurplePlunder.Services.Services
                                     // Value from config file could not be loaded, use default value
                                 }
                             }
+
+                            XElement downloadEmbedChaptersEl = downloadEl.Element(DOWNLOAD_EMBEDCHAPTERS_EL);
+
+                            if (downloadEmbedChaptersEl != null)
+                            {
+                                try
+                                {
+                                    preferences.DownloadEmbedChapters = downloadEmbedChaptersEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
                         }
 
                         XElement miscEl = preferencesEl.Element(MISC_EL);
@@ -708,6 +727,7 @@ namespace PurplePlunder.Services.Services
                 DownloadDefaultQuality = Preferences.DefaultQualities.First(),
                 DownloadRemoveCompleted = false,
                 DownloadDisableConversion = false,
+                DownloadEmbedChapters = true,
                 MiscUseExternalPlayer = false,
                 MiscExternalPlayer = null,
                 MaxConnectionCount = 10,

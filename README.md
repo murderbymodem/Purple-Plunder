@@ -9,6 +9,7 @@ A fast, easy to use VOD downloader for Twitch, with 1440p support and a channel 
 - **Live capture before muting**: the VOD is downloaded while the stream is running, before Twitch's copyright check mutes parts of it and deletes the original audio. The download is finished seconds after the stream ends.
 - **Crash-safe recordings**: live captures are written to disk as they happen. A recording cut off by a crash or power loss stays playable and is finished automatically on the next start.
 - **Muted chunk fallback**: when the original version of a chunk is gone, Purple Plunder downloads the muted version instead of leaving a gap in the video.
+- **Category chapters**: downloads get a chapter for every category the streamer played, the same chapters the Twitch player shows, so you can jump straight to a game in your video player. The title, channel, date and link of the VOD are stored in the file too. Cropped downloads get the chapters of the part you selected. Can be turned off in the preferences.
 - **Codec aware quality list**: qualities show their codec when it is not H.264, e.g. `HEVC` or `AV1`. A new `1440p` option is available for the default download quality, and `Source` always picks the best available quality.
 - **Keeps your PC awake** while a live capture is running (Windows, and Linux desktops such as KDE Plasma).
 - **Self-contained Windows build**: a single `PurplePlunder.exe`, no .NET installation needed.

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -673,6 +673,72 @@ namespace PurplePlunder.Services.Services
                 }
 
                 return new VodAuthInfo(token, signature, privileged, subOnly);
+            }
+        }
+
+        public List<VideoChapter> GetVideoChapters(string vodId)
+        {
+            if (string.IsNullOrWhiteSpace(vodId))
+            {
+                throw new ArgumentNullException(nameof(vodId));
+            }
+
+            // The chapters the Twitch player shows: one "moment" per category change
+            JObject request = new JObject
+            {
+                ["query"] = "query VideoChapters($videoID: ID!) { video(id: $videoID) { " +
+                            "moments(momentRequestType: VIDEO_CHAPTER_MARKERS) { edges { node { " +
+                            "positionMilliseconds durationMilliseconds description type " +
+                            "details { ... on GameChangeMomentDetails { game { displayName } } } } } } } }",
+                ["variables"] = new JObject { ["videoID"] = vodId }
+            };
+
+            using (WebClient webClient = CreateGqlWebClient())
+            {
+                webClient.Headers.Add(HttpRequestHeader.ContentType, "application/json");
+
+                string result = webClient.UploadString(GQL_URL, request.ToString(Newtonsoft.Json.Formatting.None));
+
+                JObject resultJson = JObject.Parse(result);
+                JArray errors = resultJson.Value<JArray>("errors");
+
+                if (errors != null && errors.Count > 0)
+                {
+                    throw new ApplicationException("Twitch returned an error for the chapters request: " +
+                                                   errors[0].Value<string>("message"));
+                }
+
+                List<VideoChapter> chapters = new List<VideoChapter>();
+
+                if (resultJson.SelectToken("$.data.video.moments.edges", false) is JArray edges)
+                {
+                    foreach (JToken edge in edges)
+                    {
+                        JToken node = edge["node"];
+
+                        if (node == null || node.Type != JTokenType.Object)
+                        {
+                            continue;
+                        }
+
+                        long position = node.Value<long?>("positionMilliseconds") ?? -1;
+                        long duration = node.Value<long?>("durationMilliseconds") ?? 0;
+
+                        string title = node.SelectToken("details.game.displayName", false)?.Value<string>();
+
+                        if (string.IsNullOrWhiteSpace(title))
+                        {
+                            title = node.Value<string>("description");
+                        }
+
+                        if (position >= 0)
+                        {
+                            chapters.Add(new VideoChapter(position, duration, title));
+                        }
+                    }
+                }
+
+                return chapters;
             }
         }
 
