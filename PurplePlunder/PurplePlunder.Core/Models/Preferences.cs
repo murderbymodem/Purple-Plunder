@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -67,6 +67,8 @@ namespace PurplePlunder.Core.Models
         private bool _downloadRemoveCompleted;
 
         private bool _downloadDisableConversion;
+
+        private bool _downloadEmbedChapters;
 
         private bool _miscUseExternalPlayer;
 
@@ -238,6 +240,12 @@ namespace PurplePlunder.Core.Models
             set { SetProperty(ref _downloadDisableConversion, value); }
         }
 
+        public bool DownloadEmbedChapters
+        {
+            get { return _downloadEmbedChapters; }
+            set { SetProperty(ref _downloadEmbedChapters, value); }
+        }
+
         public int MaxConnectionCount
         {
             get { return _maxConnectionCount; }
@@ -374,6 +382,7 @@ namespace PurplePlunder.Core.Models
                 DownloadSubfoldersForFav = DownloadSubfoldersForFav,
                 DownloadRemoveCompleted = DownloadRemoveCompleted,
                 DownloadDisableConversion = DownloadDisableConversion,
+                DownloadEmbedChapters = DownloadEmbedChapters,
                 Theme = Theme,
                 MaxConnectionCount = MaxConnectionCount
             };

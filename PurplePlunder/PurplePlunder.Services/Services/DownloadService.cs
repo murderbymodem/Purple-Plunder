@@ -1,12 +1,14 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using PurplePlunder.Core.Enums;
@@ -228,10 +230,16 @@ namespace PurplePlunder.Services.Services
                             if (downloadParams.IsLiveCapture)
                             {
                                 List<string> liveWarnings = CaptureLive(log, setStatus, setIsIndeterminate, tempDir,
-                                    downloadParams, playlistInfo, quality, out string recordingFile, cancellationToken);
+                                    downloadParams, playlistInfo, quality, out string recordingFile,
+                                    out double recordedSeconds, cancellationToken);
+
+                                // Chapters are complete only now that the stream has ended
+                                string liveMetadataFile = disableConversion
+                                    ? null
+                                    : CreateMetadataFile(log, downloadParams, tempDir, 0, recordedSeconds);
 
                                 FinishRecording(log, setStatus, setProgress, setIsIndeterminate, recordingFile,
-                                    outputFile, disableConversion);
+                                    outputFile, disableConversion, liveMetadataFile);
 
                                 return liveWarnings;
                             }
@@ -266,8 +274,18 @@ namespace PurplePlunder.Services.Services
                             if (!disableConversion)
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
+
+                                double offsetSeconds = cropStart ? cropStartTime.TotalSeconds : 0;
+                                double lengthSeconds = (cropEnd ? cropEndTime.TotalSeconds
+                                    : downloadParams.Video.Length.TotalSeconds) - offsetSeconds;
+
+                                string metadataFile = CreateMetadataFile(log, downloadParams, tempDir, offsetSeconds,
+                                    lengthSeconds);
+
+                                cancellationToken.ThrowIfCancellationRequested();
+
                                 _processingService.ConvertVideo(log, setStatus, setProgress, setIsIndeterminate,
-                                    concatFile, outputFile, cropInfo);
+                                    concatFile, outputFile, cropInfo, metadataFile);
                             }
 
                             List<string> warnings = new List<string>();
@@ -465,7 +483,7 @@ namespace PurplePlunder.Services.Services
         private List<string> CaptureLive(Action<string> log, Action<string> setStatus,
             Action<bool> setIsIndeterminate, string tempDir, DownloadParameters downloadParams,
             Dictionary<VodQuality, string> playlistInfo, VodQuality selectedQuality,
-            out string recordingFile, CancellationToken cancellationToken)
+            out string recordingFile, out double recordedSeconds, CancellationToken cancellationToken)
         {
             LiveRecordingWriter writer = null;
             List<string> warnings = new List<string>();
@@ -639,6 +657,7 @@ namespace PurplePlunder.Services.Services
                 " chunks captured.");
 
             recordingFile = writer.Path;
+            recordedSeconds = latest.Sum(p => p.Length);
             return warnings;
         }
 
@@ -765,10 +784,73 @@ namespace PurplePlunder.Services.Services
         }
 
         /// <summary>
+        /// Writes the video info (title, channel, date) and the category chapters of the VOD to an FFmpeg metadata
+        /// file. Returns null if the option is off or nothing could be retrieved; a download never fails because of
+        /// it.
+        /// </summary>
+        /// <param name="offsetSeconds">VOD time at which the downloaded file starts</param>
+        /// <param name="lengthSeconds">Length of the downloaded file</param>
+        private string CreateMetadataFile(Action<string> log, DownloadParameters downloadParams, string tempDir,
+            double offsetSeconds, double lengthSeconds)
+        {
+            if (!_preferencesService.CurrentPreferences.DownloadEmbedChapters)
+            {
+                return null;
+            }
+
+            try
+            {
+                Vod video = downloadParams.Video;
+
+                Dictionary<string, string> tags = new Dictionary<string, string>
+                {
+                    ["title"] = video.Title,
+                    ["artist"] = video.Channel,
+                    ["date"] = video.RecordedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["comment"] = video.Url?.ToString()
+                };
+
+                List<(long Start, long End, string Title)> chapters = new List<(long Start, long End, string Title)>();
+
+                log(Environment.NewLine + Environment.NewLine + "Retrieving chapters...");
+
+                try
+                {
+                    chapters = VideoMetadataFile.FitChapters(_apiService.GetVideoChapters(video.Id),
+                        (long)Math.Round(offsetSeconds * 1000), (long)Math.Round(lengthSeconds * 1000));
+
+                    log(" done! (" + chapters.Count + (chapters.Count == 1 ? " chapter)" : " chapters)"));
+                }
+                catch (Exception ex)
+                {
+                    log(" failed, the video is saved without chapters!" + Environment.NewLine + ex.Message);
+                }
+
+                string content = VideoMetadataFile.Create(tags, chapters);
+
+                if (content == null)
+                {
+                    return null;
+                }
+
+                string metadataFile = Path.Combine(tempDir, "metadata.txt");
+                File.WriteAllText(metadataFile, content, new UTF8Encoding(false));
+                return metadataFile;
+            }
+            catch (Exception ex)
+            {
+                log(Environment.NewLine + "Writing the video info failed, the video is saved without it!" +
+                    Environment.NewLine + ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>
         /// Turns the finished recording into the final video with a lossless stream copy
         /// </summary>
         private void FinishRecording(Action<string> log, Action<string> setStatus, Action<double> setProgress,
-            Action<bool> setIsIndeterminate, string recordingFile, string outputFile, bool disableConversion)
+            Action<bool> setIsIndeterminate, string recordingFile, string outputFile, bool disableConversion,
+            string metadataFile)
         {
             CheckOutputDirectory(log, Path.GetDirectoryName(outputFile));
 
@@ -780,7 +862,7 @@ namespace PurplePlunder.Services.Services
             }
 
             _processingService.ConvertVideo(log, setStatus, setProgress, setIsIndeterminate,
-                recordingFile, outputFile, new CropInfo(false, false, 0, 0));
+                recordingFile, outputFile, new CropInfo(false, false, 0, 0), metadataFile);
 
             FileSystem.DeleteFile(recordingFile);
         }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -115,7 +115,8 @@ namespace PurplePlunder.Services.Services
 
 
         public void ConvertVideo(Action<string> log, Action<string> setStatus, Action<double> setProgress,
-            Action<bool> setIsIndeterminate, string sourceFile, string outputFile, CropInfo cropInfo)
+            Action<bool> setIsIndeterminate, string sourceFile, string outputFile, CropInfo cropInfo,
+            string metadataFile = null)
         {
             setStatus("Converting Video");
             setIsIndeterminate(true);
@@ -142,6 +143,14 @@ namespace PurplePlunder.Services.Services
 
             psi.ArgumentList.Add("-i");
             psi.ArgumentList.Add(sourceFile);
+
+            if (metadataFile != null)
+            {
+                // Video info and chapters (second input, has no streams)
+                psi.ArgumentList.Add("-i");
+                psi.ArgumentList.Add(metadataFile);
+            }
+
             psi.ArgumentList.Add("-analyzeduration");
             psi.ArgumentList.Add(int.MaxValue.ToString(CultureInfo.InvariantCulture));
             psi.ArgumentList.Add("-probesize");
@@ -150,6 +159,24 @@ namespace PurplePlunder.Services.Services
             psi.ArgumentList.Add("copy");
             psi.ArgumentList.Add("-c:a");
             psi.ArgumentList.Add("copy");
+
+            if (metadataFile != null)
+            {
+                psi.ArgumentList.Add("-map_metadata");
+                psi.ArgumentList.Add("1");
+                psi.ArgumentList.Add("-map_chapters");
+                psi.ArgumentList.Add("1");
+
+                if (outputFile.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+                {
+                    // MP4 stores the length of each chapter as a 32-bit number of ticks of the movie timescale.
+                    // FFmpeg 9.0 and newer derive that timescale from the streams (1/720000 s for Twitch's 90 kHz
+                    // video and 48 kHz audio), which overflows for chapters longer than about 1.6 hours and corrupts
+                    // them. Milliseconds (FFmpeg's former default) last for 49 days.
+                    psi.ArgumentList.Add("-movie_timescale");
+                    psi.ArgumentList.Add("1000");
+                }
+            }
 
             if (cropInfo.CropEnd)
             {

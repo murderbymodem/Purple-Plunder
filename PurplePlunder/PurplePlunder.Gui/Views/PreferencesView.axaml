@@ -1,4 +1,4 @@
-<UserControl x:Class="PurplePlunder.Gui.Views.PreferencesView"
+﻿<UserControl x:Class="PurplePlunder.Gui.Views.PreferencesView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:converters="clr-namespace:PurplePlunder.Gui.Converters"
@@ -322,6 +322,8 @@
                     <RowDefinition SharedSizeGroup="r1" />
                     <RowDefinition Height="10" />
                     <RowDefinition SharedSizeGroup="r1" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition SharedSizeGroup="r1" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="g2" />
@@ -576,6 +578,27 @@
                                            Text="Disable conversion" />
                                 <TextBlock TextAlignment="Justify">
                                     Depending on the video containing muted parts, frame drops or the encoding settings of the streamer, the conversion to mp4 or mkv can introduce A/V desync in rare cases. If you want to download the raw .ts video file from Twitch, enable this option. Cropping is not available in this mode.
+                                </TextBlock>
+                            </StackPanel>
+                        </ToolTip>
+                    </ToolTip.Tip>
+                </avalonia:Icon>
+
+                <CheckBox Grid.Row="14" Grid.Column="2"
+                          IsChecked="{Binding CurrentPreferences.DownloadEmbedChapters}"
+                          IsEnabled="{Binding !CurrentPreferences.DownloadDisableConversion}"
+                          Content="Add category chapters and video info"
+                          VerticalAlignment="Center"
+                          HorizontalAlignment="Left" />
+                <avalonia:Icon Grid.Row="14" Grid.Column="4" Classes="Img_Help"
+                               Value="fa-solid fa-circle-question">
+                    <ToolTip.Tip>
+                        <ToolTip Width="350">
+                            <StackPanel>
+                                <TextBlock Classes="TlToolTipHeadlineText"
+                                           Text="Category Chapters" />
+                                <TextBlock TextAlignment="Justify">
+                                    Adds a chapter for every category the streamer played (the chapters shown in the Twitch player), so video players can jump between them. Also stores the title, channel, date and link of the VOD in the file. Cropped downloads get the chapters of the selected part. Not available when conversion is disabled.
                                 </TextBlock>
                             </StackPanel>
                         </ToolTip>
