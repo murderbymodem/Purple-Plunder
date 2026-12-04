@@ -747,6 +747,7 @@ namespace PurplePlunder.Services.Services
                 }
 
                 string category = videoJson.SelectToken("game.displayName", false)?.Value<string>();
+                bool fromChapterMarkers = chapters.Count > 0;
 
                 if (chapters.Count == 0 && !string.IsNullOrWhiteSpace(category))
                 {
@@ -763,7 +764,7 @@ namespace PurplePlunder.Services.Services
 
                 string channelImage = videoJson.SelectToken("owner.profileImageURL", false)?.Value<string>();
 
-                return new VideoDetails(chapters, category, thumbnail, channelImage);
+                return new VideoDetails(chapters, fromChapterMarkers, category, thumbnail, channelImage);
             }
         }
 

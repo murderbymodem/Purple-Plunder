@@ -96,8 +96,10 @@ prunes old dated builds, johnvansickle.com refused GitHub's runners), which brok
   1/720000 s) would be corrupted. `scripts/test-chapters.py` runs in CI
   against the bundled FFmpeg and fails the build if long chapters come out wrong (also guards FFmpeg update PRs).
   Twitch returns no `moments` for a stream that stayed in one category; the video's `game` is then used as a single
-  chapter. Live captures refresh the details every 5 minutes and fetch them again after the stream has ended; if the
-  VOD is gone by then, the last copy from the recording is used. A failure to get chapters never fails a download.
+  chapter (`VideoDetails.FromChapterMarkers` is false then). Live captures refresh the details every 5 minutes and
+  fetch them again after the stream has ended. Right after a stream ends Twitch can briefly return no markers (a
+  v4.3.2 recording of a two-category stream got no chapters), so the final fetch is retried 3 × 20 s and then falls
+  back to the markers from the recording; markers are never replaced by the single-category fallback. A failure to get chapters never fails a download.
 - **Jellyfin mode** (`DownloadJellyfin`): `<folder>/<channel>/Season <year>/s<year>.e<MMdd> - <channel> - [<date>]
   <title>`, matching Red Rip's "season by year, episode by month+day" scheme. Writes episode `.nfo` + `-thumb.jpg`
   and, once per show, `tvshow.nfo` + `poster.*` (`JellyfinNfo`, `DownloadService.WriteJellyfinMetadata`). The flag is

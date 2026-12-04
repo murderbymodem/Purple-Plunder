@@ -37,6 +37,8 @@ namespace PurplePlunder.Services.Services
         private const int LIVE_MAX_PLAYLIST_FAILURES = 3;
         private const int LIVE_GIVE_UP_MINUTES = 10;
         private const int LIVE_DETAILS_MINUTES = 5;
+        private const int LIVE_DETAILS_RETRIES = 3;
+        private const int LIVE_DETAILS_RETRY_SECONDS = 20;
 
         #endregion Constants
 
@@ -634,7 +636,10 @@ namespace PurplePlunder.Services.Services
 
                         try
                         {
-                            details = _apiService.GetVideoDetails(vodId);
+                            VideoDetails current = _apiService.GetVideoDetails(vodId);
+
+                            // Never replace chapter markers with the single-category fallback
+                            details = current.WithChaptersFrom(details);
                         }
                         catch
                         {
@@ -819,7 +824,7 @@ namespace PurplePlunder.Services.Services
         /// <paramref name="fallback"/> if that fails; a download never fails because of it.
         /// </summary>
         private VideoDetails GetVideoDetails(Action<string> log, DownloadParameters downloadParams,
-            VideoDetails fallback)
+            VideoDetails recorded)
         {
             if (!_preferencesService.CurrentPreferences.DownloadEmbedChapters && !downloadParams.JellyfinMetadata)
             {
@@ -828,24 +833,58 @@ namespace PurplePlunder.Services.Services
 
             log(Environment.NewLine + Environment.NewLine + "Retrieving chapters and video details...");
 
-            try
-            {
-                VideoDetails details = _apiService.GetVideoDetails(downloadParams.Video.Id);
-                log(" done! (" + details.Chapters.Count + (details.Chapters.Count == 1 ? " chapter)" : " chapters)"));
-                return details;
-            }
-            catch (Exception ex)
-            {
-                log(" failed!" + Environment.NewLine + ex.Message);
+            VideoDetails details = null;
 
-                if (fallback != null)
+            for (int attempt = 1; attempt <= 1 + LIVE_DETAILS_RETRIES; attempt++)
+            {
+                if (attempt > 1)
                 {
-                    log(Environment.NewLine + "Using the chapters retrieved during the recording (" +
-                        fallback.Chapters.Count + ").");
+                    // Right after a stream has ended, Twitch may not have the chapter markers ready
+                    log(Environment.NewLine + "Twitch has no chapter markers yet, trying again in " +
+                        LIVE_DETAILS_RETRY_SECONDS + " seconds...");
+                    Thread.Sleep(TimeSpan.FromSeconds(LIVE_DETAILS_RETRY_SECONDS));
                 }
 
-                return fallback;
+                try
+                {
+                    details = _apiService.GetVideoDetails(downloadParams.Video.Id);
+
+                    if (attempt == 1)
+                    {
+                        log(" done!");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    log((attempt == 1 ? " failed!" : "") + Environment.NewLine + ex.Message);
+                    details = null;
+                    break;
+                }
+
+                if (details.FromChapterMarkers || recorded == null || !recorded.FromChapterMarkers)
+                {
+                    break;
+                }
             }
+
+            if (recorded != null && (details == null || (!details.FromChapterMarkers && recorded.FromChapterMarkers)))
+            {
+                // Twitch may have no chapter markers for a short time after the stream has ended, or the VOD may be
+                // gone. The markers retrieved during the recording are complete up to the last category change.
+                log(Environment.NewLine + "Using the chapters retrieved during the recording.");
+                details = details?.WithChaptersFrom(recorded) ?? recorded;
+            }
+
+            if (details != null)
+            {
+                log(Environment.NewLine + "Chapters" + (details.FromChapterMarkers ? "" : " (category of the video)") +
+                    ": " + (details.Chapters.Count == 0
+                        ? "none"
+                        : string.Join(", ", details.Chapters.Select(c =>
+                            TimeSpan.FromMilliseconds(c.StartMilliseconds).ToDaylessString() + " " + c.Title))));
+            }
+
+            return details;
         }
 
         /// <summary>
