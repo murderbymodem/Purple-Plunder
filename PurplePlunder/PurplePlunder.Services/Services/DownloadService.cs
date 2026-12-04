@@ -36,7 +36,7 @@ namespace PurplePlunder.Services.Services
         private const int LIVE_CHECK_SECONDS = 10;
         private const int LIVE_MAX_PLAYLIST_FAILURES = 3;
         private const int LIVE_GIVE_UP_MINUTES = 10;
-        private const int LIVE_DETAILS_MINUTES = 5;
+        private const int LIVE_DETAILS_MINUTES = 1;
         private const int LIVE_DETAILS_RETRIES = 3;
         private const int LIVE_DETAILS_RETRY_SECONDS = 20;
 
@@ -244,10 +244,14 @@ namespace PurplePlunder.Services.Services
                                     ? null
                                     : CreateMetadataFile(log, downloadParams, tempDir, details, 0, recordedSeconds);
 
-                                FinishRecording(log, setStatus, setProgress, setIsIndeterminate, recordingFile,
-                                    outputFile, disableConversion, liveMetadataFile);
+                                string liveCoverFile = disableConversion
+                                    ? null
+                                    : DownloadCover(log, downloadParams, tempDir, outputFile, details);
 
-                                WriteJellyfinMetadata(log, downloadParams, outputFile, details, recordedSeconds);
+                                FinishRecording(log, setStatus, setProgress, setIsIndeterminate, recordingFile,
+                                    outputFile, disableConversion, liveMetadataFile, liveCoverFile);
+
+                                WriteJellyfinShowPoster(log, downloadParams, outputFile, details);
 
                                 return liveWarnings;
                             }
@@ -292,13 +296,16 @@ namespace PurplePlunder.Services.Services
                                 string metadataFile = CreateMetadataFile(log, downloadParams, tempDir, videoDetails,
                                     offsetSeconds, lengthSeconds);
 
+                                string coverFile = DownloadCover(log, downloadParams, tempDir, outputFile,
+                                    videoDetails);
+
                                 cancellationToken.ThrowIfCancellationRequested();
 
                                 _processingService.ConvertVideo(log, setStatus, setProgress, setIsIndeterminate,
-                                    concatFile, outputFile, cropInfo, metadataFile);
+                                    concatFile, outputFile, cropInfo, metadataFile, coverFile);
                             }
 
-                            WriteJellyfinMetadata(log, downloadParams, outputFile, videoDetails, lengthSeconds);
+                            WriteJellyfinShowPoster(log, downloadParams, outputFile, videoDetails);
 
                             List<string> warnings = new List<string>();
                             warnings.AddRange(downloadWarnings);
@@ -888,15 +895,17 @@ namespace PurplePlunder.Services.Services
         }
 
         /// <summary>
-        /// Writes the video info (title, channel, date) and the category chapters to an FFmpeg metadata file.
-        /// Returns null if the option is off or there is nothing to write.
+        /// Writes the video info (title, channel, date), the category chapters and, in Jellyfin mode, the episode
+        /// tags Jellyfin reads to an FFmpeg metadata file. Returns null if there is nothing to write.
         /// </summary>
         /// <param name="offsetSeconds">VOD time at which the downloaded file starts</param>
         /// <param name="lengthSeconds">Length of the downloaded file</param>
         private string CreateMetadataFile(Action<string> log, DownloadParameters downloadParams, string tempDir,
             VideoDetails details, double offsetSeconds, double lengthSeconds)
         {
-            if (!_preferencesService.CurrentPreferences.DownloadEmbedChapters)
+            bool embedChapters = _preferencesService.CurrentPreferences.DownloadEmbedChapters;
+
+            if (!embedChapters && !downloadParams.JellyfinMetadata)
             {
                 return null;
             }
@@ -904,17 +913,51 @@ namespace PurplePlunder.Services.Services
             try
             {
                 Vod video = downloadParams.Video;
+                DateTime date = video.RecordedDate;
 
                 Dictionary<string, string> tags = new Dictionary<string, string>
                 {
                     ["title"] = video.Title,
                     ["artist"] = video.Channel,
-                    ["date"] = video.RecordedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["date"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     ["comment"] = video.Url?.ToString()
                 };
 
-                List<(long Start, long End, string Title)> chapters = VideoMetadataFile.FitChapters(
-                    details?.Chapters, (long)Math.Round(offsetSeconds * 1000), (long)Math.Round(lengthSeconds * 1000));
+                if (downloadParams.JellyfinMetadata)
+                {
+                    // Read by Jellyfin with "Prefer embedded episode information/titles over filenames". The episode
+                    // number is text (episode_id): MP4's numeric season/episode tags hold only 0-255. The season
+                    // comes from the "Season <year>" folder.
+                    List<string> categories = (details?.Chapters ?? new List<VideoChapter>())
+                        .Select(c => c.Title?.Trim())
+                        .Where(t => !string.IsNullOrEmpty(t))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+
+                    string plot = video.Title;
+
+                    if (categories.Count > 0)
+                    {
+                        plot += "\n\nCategories: " + string.Join(", ", categories);
+                    }
+
+                    if (video.Url != null)
+                    {
+                        plot += "\n\n" + video.Url;
+                    }
+
+                    tags["show"] = video.Channel;
+                    tags["episode_id"] = date.ToString("MMdd", CultureInfo.InvariantCulture).TrimStart('0');
+                    tags["synopsis"] = plot;
+                    tags["description"] = plot;
+                    tags["genre"] = string.Join("; ", categories);
+                    tags["network"] = "Twitch";
+                }
+
+                List<(long Start, long End, string Title)> chapters = embedChapters
+                    ? VideoMetadataFile.FitChapters(details?.Chapters, (long)Math.Round(offsetSeconds * 1000),
+                        (long)Math.Round(lengthSeconds * 1000))
+                    : null;
 
                 string content = VideoMetadataFile.Create(tags, chapters);
 
@@ -936,70 +979,55 @@ namespace PurplePlunder.Services.Services
         }
 
         /// <summary>
-        /// Writes the Jellyfin files next to the video: episode .nfo and thumbnail, and for the show folder a
-        /// tvshow.nfo and the channel picture as poster. Existing show files are kept. Never fails the download.
+        /// Jellyfin mode: downloads Twitch's thumbnail to embed it as cover art (MP4 only). Live recordings have no
+        /// thumbnail yet; Jellyfin then takes a frame from the video.
         /// </summary>
-        private void WriteJellyfinMetadata(Action<string> log, DownloadParameters downloadParams, string videoFile,
-            VideoDetails details, double lengthSeconds)
+        private string DownloadCover(Action<string> log, DownloadParameters downloadParams, string tempDir,
+            string outputFile, VideoDetails details)
         {
-            if (!downloadParams.JellyfinMetadata || !File.Exists(videoFile))
+            if (!downloadParams.JellyfinMetadata || details?.ThumbnailUrl == null ||
+                !outputFile.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            string coverFile = Path.Combine(tempDir, "cover.jpg");
+            return DownloadImage(details.ThumbnailUrl, coverFile, log) ? coverFile : null;
+        }
+
+        /// <summary>
+        /// Jellyfin mode: saves the channel picture as the show poster ("poster.*" in the channel folder, the parent
+        /// of "Season &lt;year&gt;") unless there is one already. Never fails the download.
+        /// </summary>
+        private void WriteJellyfinShowPoster(Action<string> log, DownloadParameters downloadParams, string videoFile,
+            VideoDetails details)
+        {
+            string url = details?.ChannelImageUrl;
+
+            if (!downloadParams.JellyfinMetadata || string.IsNullOrWhiteSpace(url) || !File.Exists(videoFile))
             {
                 return;
             }
 
-            log(Environment.NewLine + Environment.NewLine + "Writing Jellyfin metadata...");
-
             try
             {
-                Vod video = downloadParams.Video;
-                string folder = Path.GetDirectoryName(videoFile);
-                string baseName = Path.Combine(folder, Path.GetFileNameWithoutExtension(videoFile));
+                string showFolder = Path.GetDirectoryName(videoFile);
 
-                File.WriteAllText(baseName + ".nfo", JellyfinNfo.CreateEpisode(video, details, lengthSeconds),
-                    new UTF8Encoding(false));
-
-                string thumbFile = baseName + "-thumb.jpg";
-
-                if (!DownloadImage(details?.ThumbnailUrl, thumbFile, log))
+                if (Path.GetFileName(showFolder).StartsWith("Season ", StringComparison.OrdinalIgnoreCase))
                 {
-                    // No Twitch thumbnail yet (live captures), take a frame from the video
-                    double position = Math.Min(600, Math.Max(0, lengthSeconds / 10));
-
-                    if (!_processingService.ExtractFrame(videoFile, thumbFile, position))
-                    {
-                        log(Environment.NewLine + "No thumbnail could be created.");
-                    }
-                }
-
-                // Show folder: the parent of "Season <year>"
-                string showFolder = folder;
-
-                if (Path.GetFileName(folder).StartsWith("Season ", StringComparison.OrdinalIgnoreCase))
-                {
-                    showFolder = Path.GetDirectoryName(folder);
-                }
-
-                string tvshowNfo = Path.Combine(showFolder, "tvshow.nfo");
-
-                if (!File.Exists(tvshowNfo))
-                {
-                    File.WriteAllText(tvshowNfo, JellyfinNfo.CreateShow(video), new UTF8Encoding(false));
+                    showFolder = Path.GetDirectoryName(showFolder);
                 }
 
                 if (!Directory.EnumerateFiles(showFolder, "poster.*").Any())
                 {
-                    string url = details?.ChannelImageUrl;
-                    string ext = Path.GetExtension(new Uri(url ?? "http://localhost/x.jpg").AbsolutePath);
-
+                    string ext = Path.GetExtension(new Uri(url).AbsolutePath);
                     DownloadImage(url, Path.Combine(showFolder, "poster" + (string.IsNullOrEmpty(ext) ? ".jpg" : ext)),
                         log);
                 }
-
-                log(" done!");
             }
             catch (Exception ex)
             {
-                log(" failed!" + Environment.NewLine + ex.Message);
+                log(Environment.NewLine + "Saving the channel picture failed: " + ex.Message);
             }
         }
 
@@ -1041,7 +1069,7 @@ namespace PurplePlunder.Services.Services
         /// </summary>
         private void FinishRecording(Action<string> log, Action<string> setStatus, Action<double> setProgress,
             Action<bool> setIsIndeterminate, string recordingFile, string outputFile, bool disableConversion,
-            string metadataFile)
+            string metadataFile, string coverFile)
         {
             CheckOutputDirectory(log, Path.GetDirectoryName(outputFile));
 
@@ -1053,7 +1081,7 @@ namespace PurplePlunder.Services.Services
             }
 
             _processingService.ConvertVideo(log, setStatus, setProgress, setIsIndeterminate,
-                recordingFile, outputFile, new CropInfo(false, false, 0, 0), metadataFile);
+                recordingFile, outputFile, new CropInfo(false, false, 0, 0), metadataFile, coverFile);
 
             FileSystem.DeleteFile(recordingFile);
         }
