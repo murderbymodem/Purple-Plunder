@@ -611,7 +611,7 @@
 
                 <CheckBox Grid.Row="16" Grid.Column="2"
                           IsChecked="{Binding CurrentPreferences.DownloadJellyfin}"
-                          Content="Jellyfin naming and metadata"
+                          Content="Jellyfin filenames and metadata"
                           VerticalAlignment="Center"
                           HorizontalAlignment="Left" />
                 <avalonia:Icon Grid.Row="16" Grid.Column="4" Classes="Img_Help"
@@ -620,9 +620,9 @@
                         <ToolTip Width="350">
                             <StackPanel>
                                 <TextBlock Classes="TlToolTipHeadlineText"
-                                           Text="Jellyfin" />
+                                           Text="Jellyfin Filenames and Metadata" />
                                 <TextBlock TextAlignment="Justify" TextWrapping="Wrap">
-                                    Saves every VOD as a TV episode for a Jellyfin "Shows" library: each channel is a show, each year a season and the episode number is month + day, e.g. "Emiru\Season 2026\s2026.e1202 - Emiru - [December 2nd 2026] Stream title.mp4". The title, air date, episode number, description and categories are stored inside the video file (no .nfo files), with the Twitch thumbnail as cover art (MP4). The channel's picture is saved as the show poster. In Jellyfin, enable "Prefer embedded episode information over filenames" and "Prefer embedded titles over filenames" for the library. Needs conversion to be enabled. The filename template is not used in this mode.
+                                    Saves every VOD as a TV episode for a Jellyfin "Shows" library: each channel is a show, each year a season and the episode number is month + day, e.g. "Emiru\Season 2026\s2026.e1202 - Emiru - [December 2nd 2026] Stream title.mp4". The title, air date, episode number, description and categories are stored inside the video file (no .nfo files), with the Twitch thumbnail as cover art (MP4). Next to the video, the thumbnail is saved as "&lt;video name&gt;-thumb.jpg", and the channel's picture is saved as the show poster. In Jellyfin, enable "Prefer embedded episode information over filenames" and "Prefer embedded titles over filenames" for the library. Needs conversion to be enabled. The filename template is not used in this mode.
                                 </TextBlock>
                             </StackPanel>
                         </ToolTip>

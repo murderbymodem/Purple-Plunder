@@ -104,8 +104,9 @@ prunes old dated builds, johnvansickle.com refused GitHub's runners), which brok
   <title>`, matching Red Rip's "season by year, episode by month+day" scheme and its embedded-only metadata mode:
   no `.nfo` files. Tags written during the remux: `title`, `show`, `episode_id` (text: MP4's numeric
   season/episode tags hold only 0-255), `date`, `synopsis`/`description`, `genre` (categories), `network`. MP4 gets
-  Twitch's thumbnail as `attached_pic` cover (Matroska would make it a second video track, so not for MKV). The only
-  extra file is `poster.*` (channel picture) in the show folder. The flag is stored per download
+  Twitch's thumbnail as `attached_pic` cover (Matroska would make it a second video track, so not for MKV). Files next to
+  it, as in Red Rip: `<video>-thumb.jpg` (Twitch thumbnail, or a frame grabbed with FFmpeg for live recordings) and
+  `poster.*` (channel picture) in the show folder. The flag is stored per download
   (`DownloadParameters.JellyfinMetadata`). Interrupted-recording recovery searches two folder levels deep so it
   finds recordings in `Season` folders; recovered recordings get no chapters or tags.
 - **No re-encoding**: FFmpeg only remuxes (`-c copy`), so GPU encoding (AMF, NVENC) would not help.

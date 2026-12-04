@@ -251,7 +251,7 @@ namespace PurplePlunder.Services.Services
                                 FinishRecording(log, setStatus, setProgress, setIsIndeterminate, recordingFile,
                                     outputFile, disableConversion, liveMetadataFile, liveCoverFile);
 
-                                WriteJellyfinShowPoster(log, downloadParams, outputFile, details);
+                                WriteJellyfinImages(log, downloadParams, outputFile, tempDir, details, recordedSeconds);
 
                                 return liveWarnings;
                             }
@@ -305,7 +305,7 @@ namespace PurplePlunder.Services.Services
                                     concatFile, outputFile, cropInfo, metadataFile, coverFile);
                             }
 
-                            WriteJellyfinShowPoster(log, downloadParams, outputFile, videoDetails);
+                            WriteJellyfinImages(log, downloadParams, outputFile, tempDir, videoDetails, lengthSeconds);
 
                             List<string> warnings = new List<string>();
                             warnings.AddRange(downloadWarnings);
@@ -996,29 +996,49 @@ namespace PurplePlunder.Services.Services
         }
 
         /// <summary>
-        /// Jellyfin mode: saves the channel picture as the show poster ("poster.*" in the channel folder, the parent
-        /// of "Season &lt;year&gt;") unless there is one already. Never fails the download.
+        /// Jellyfin mode, like Red Rip: the episode thumbnail as "&lt;video name&gt;-thumb.jpg" next to the video
+        /// (Twitch's thumbnail, or a frame of the video for live recordings, which have none yet) and the channel
+        /// picture as the show poster ("poster.*" in the channel folder, the parent of "Season &lt;year&gt;") unless
+        /// there is one already. Never fails the download.
         /// </summary>
-        private void WriteJellyfinShowPoster(Action<string> log, DownloadParameters downloadParams, string videoFile,
-            VideoDetails details)
+        private void WriteJellyfinImages(Action<string> log, DownloadParameters downloadParams, string videoFile,
+            string tempDir, VideoDetails details, double lengthSeconds)
         {
-            string url = details?.ChannelImageUrl;
-
-            if (!downloadParams.JellyfinMetadata || string.IsNullOrWhiteSpace(url) || !File.Exists(videoFile))
+            if (!downloadParams.JellyfinMetadata || !File.Exists(videoFile))
             {
                 return;
             }
 
             try
             {
-                string showFolder = Path.GetDirectoryName(videoFile);
+                string folder = Path.GetDirectoryName(videoFile);
+                string thumbFile = Path.Combine(folder, Path.GetFileNameWithoutExtension(videoFile) + "-thumb.jpg");
+                string coverFile = Path.Combine(tempDir, "cover.jpg");
+
+                if (File.Exists(coverFile))
+                {
+                    File.Copy(coverFile, thumbFile, true);
+                }
+                else if (!DownloadImage(details?.ThumbnailUrl, thumbFile, log))
+                {
+                    double position = Math.Min(600, Math.Max(0, lengthSeconds / 10));
+
+                    if (!_processingService.ExtractFrame(videoFile, thumbFile, position))
+                    {
+                        log(Environment.NewLine + "No thumbnail could be created.");
+                    }
+                }
+
+                string showFolder = folder;
 
                 if (Path.GetFileName(showFolder).StartsWith("Season ", StringComparison.OrdinalIgnoreCase))
                 {
                     showFolder = Path.GetDirectoryName(showFolder);
                 }
 
-                if (!Directory.EnumerateFiles(showFolder, "poster.*").Any())
+                string url = details?.ChannelImageUrl;
+
+                if (!string.IsNullOrWhiteSpace(url) && !Directory.EnumerateFiles(showFolder, "poster.*").Any())
                 {
                     string ext = Path.GetExtension(new Uri(url).AbsolutePath);
                     DownloadImage(url, Path.Combine(showFolder, "poster" + (string.IsNullOrEmpty(ext) ? ".jpg" : ext)),
@@ -1027,7 +1047,7 @@ namespace PurplePlunder.Services.Services
             }
             catch (Exception ex)
             {
-                log(Environment.NewLine + "Saving the channel picture failed: " + ex.Message);
+                log(Environment.NewLine + "Saving the Jellyfin images failed: " + ex.Message);
             }
         }
 

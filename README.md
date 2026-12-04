@@ -10,7 +10,7 @@ A fast, easy to use VOD downloader for Twitch, with 1440p support and a channel 
 - **Crash-safe recordings**: live captures are written to disk as they happen. A recording cut off by a crash or power loss stays playable and is finished automatically on the next start.
 - **Muted chunk fallback**: when the original version of a chunk is gone, Purple Plunder downloads the muted version instead of leaving a gap in the video.
 - **Category chapters**: downloads get a chapter for every category the streamer played, the same chapters the Twitch player shows, so you can jump straight to a game in your video player. The title, channel, date and link of the VOD are stored in the file too. Cropped downloads get the chapters of the part you selected, and recordings from the channel monitor get them too (a stream that stayed in one category gets one chapter). Can be turned off in the preferences.
-- **Jellyfin naming and metadata** (optional): VODs are saved as TV episodes for a Jellyfin library, with all episode metadata stored inside the video file and the channel picture as show poster. See [Jellyfin](#jellyfin).
+- **Jellyfin filenames and metadata** (optional): VODs are saved as TV episodes for a Jellyfin library, with the episode metadata stored inside the video file, a `-thumb.jpg` thumbnail next to it and the channel picture as show poster. See [Jellyfin](#jellyfin).
 - **Codec aware quality list**: qualities show their codec when it is not H.264, e.g. `HEVC` or `AV1`. A new `1440p` option is available for the default download quality, and `Source` always picks the best available quality.
 - **Keeps your PC awake** while a live capture is running (Windows, and Linux desktops such as KDE Plasma).
 - **Self-contained Windows build**: a single `PurplePlunder.exe`, no .NET installation needed.
@@ -89,7 +89,7 @@ Good to know:
 
 ## Jellyfin
 
-Turn on **Preferences → Download → Jellyfin naming and metadata** and set the download folder to your Jellyfin
+Turn on **Preferences → Download → Jellyfin filenames and metadata** and set the download folder to your Jellyfin
 library folder. Every channel becomes a show, every year a season, and the episode number is month + day:
 
 ```
@@ -98,13 +98,15 @@ Twitch\
         poster.png                     channel picture
         Season 2026\
             s2026.e1202 - Emiru - [December 2nd 2026] GTA VI AND SANDISK OPTIMUS.mp4
+            s2026.e1202 - Emiru - [December 2nd 2026] GTA VI AND SANDISK OPTIMUS-thumb.jpg
 ```
 
 - All episode metadata is stored inside the video file, no `.nfo` files: title, air date, episode number
   (`episode_id`), description with the categories played and the VOD link, and the categories as genres. The season
   comes from the `Season` folder.
-- MP4 files get the Twitch thumbnail as cover art. Recordings of live streams have none yet; Jellyfin then takes a
-  frame from the video.
+- The episode thumbnail is saved next to the video as `<video name>-thumb.jpg`, like Red Rip does. It is Twitch's
+  thumbnail; recordings of live streams, which have none yet, get a frame from the video. MP4 files also carry the
+  Twitch thumbnail as cover art.
 - The `s2026.e1202` prefix keeps Jellyfin from reading season and episode numbers out of dates in the title.
 - Two streams on the same day share an episode number; Jellyfin lists both.
 - Needs conversion to be enabled (raw `.ts` files can't hold tags). The filename template and "subfolders for

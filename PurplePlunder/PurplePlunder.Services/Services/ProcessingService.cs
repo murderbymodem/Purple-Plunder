@@ -277,6 +277,50 @@ namespace PurplePlunder.Services.Services
             }
         }
 
+        public bool ExtractFrame(string videoFile, string imageFile, double positionSeconds)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(FFMPEGExe)
+                {
+                    RedirectStandardError = true,
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+
+                foreach (string arg in new[]
+                         {
+                             "-y", "-v", "error", "-ss", positionSeconds.ToString("0.###", CultureInfo.InvariantCulture),
+                             "-i", videoFile, "-frames:v", "1", "-q:v", "2", imageFile
+                         })
+                {
+                    psi.ArgumentList.Add(arg);
+                }
+
+                using (Process p = Process.Start(psi))
+                {
+                    // Read both streams so FFmpeg cannot block on a full pipe
+                    System.Threading.Tasks.Task<string> stdout = p.StandardOutput.ReadToEndAsync();
+                    System.Threading.Tasks.Task<string> stderr = p.StandardError.ReadToEndAsync();
+
+                    if (!p.WaitForExit(120000))
+                    {
+                        p.Kill(true);
+                        return false;
+                    }
+
+                    System.Threading.Tasks.Task.WaitAll(stdout, stderr);
+
+                    return p.ExitCode == 0 && File.Exists(imageFile) && new FileInfo(imageFile).Length > 0;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         #endregion Methods
     }
 }
