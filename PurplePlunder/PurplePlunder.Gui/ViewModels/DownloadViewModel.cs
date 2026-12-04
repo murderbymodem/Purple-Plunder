@@ -244,8 +244,11 @@ namespace PurplePlunder.Gui.ViewModels
             TimeSpan? cropEndTime =
                 _downloadParams.CropEnd ? _downloadParams.CropEndTime : _downloadParams.Video.Length;
 
-            string fileName = _filenameService.SubstituteWildcards(currentPrefs.DownloadFileName, _downloadParams.Video,
-                _downloadParams.SelectedQuality, cropStartTime, cropEndTime);
+            // Jellyfin names do not depend on quality or cropping
+            string fileName = _downloadParams.JellyfinMetadata
+                ? _filenameService.GetJellyfinFilename(_downloadParams.Video)
+                : _filenameService.SubstituteWildcards(currentPrefs.DownloadFileName, _downloadParams.Video,
+                    _downloadParams.SelectedQuality, cropStartTime, cropEndTime);
             fileName = _filenameService.EnsureExtension(fileName, currentPrefs.DownloadDisableConversion);
 
             _downloadParams.Filename = fileName;

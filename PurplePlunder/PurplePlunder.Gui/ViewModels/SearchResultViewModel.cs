@@ -217,18 +217,33 @@ namespace PurplePlunder.Gui.ViewModels
                             VodQuality selectedQuality =
                                 QualitySelector.Select(qualities, currentPrefs.DownloadDefaultQuality);
 
-                            string folder = currentPrefs.DownloadSubfoldersForFav &&
-                                            _preferencesService.IsChannelInFavourites(video.Channel)
-                                ? Path.Combine(currentPrefs.DownloadFolder, video.Channel)
-                                : currentPrefs.DownloadFolder;
+                            string folder;
+                            string filename;
 
-                            string filename = _filenameService.SubstituteWildcards(currentPrefs.DownloadFileName, video,
-                                selectedQuality);
+                            if (currentPrefs.DownloadJellyfin)
+                            {
+                                folder = _filenameService.GetJellyfinFolder(currentPrefs.DownloadFolder, video);
+                                filename = _filenameService.GetJellyfinFilename(video);
+                            }
+                            else
+                            {
+                                folder = currentPrefs.DownloadSubfoldersForFav &&
+                                         _preferencesService.IsChannelInFavourites(video.Channel)
+                                    ? Path.Combine(currentPrefs.DownloadFolder, video.Channel)
+                                    : currentPrefs.DownloadFolder;
+
+                                filename = _filenameService.SubstituteWildcards(currentPrefs.DownloadFileName, video,
+                                    selectedQuality);
+                            }
+
                             filename = _filenameService.EnsureExtension(filename,
                                 currentPrefs.DownloadDisableConversion);
 
                             DownloadParameters downloadParams = new DownloadParameters(video, qualities,
-                                selectedQuality, folder, filename, currentPrefs.DownloadDisableConversion);
+                                selectedQuality, folder, filename, currentPrefs.DownloadDisableConversion)
+                            {
+                                JellyfinMetadata = currentPrefs.DownloadJellyfin
+                            };
 
                             if (video.StartTime.HasValue)
                             {

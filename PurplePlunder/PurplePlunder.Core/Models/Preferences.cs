@@ -70,6 +70,8 @@ namespace PurplePlunder.Core.Models
 
         private bool _downloadEmbedChapters;
 
+        private bool _downloadJellyfin;
+
         private bool _miscUseExternalPlayer;
 
         private string _miscExternalPlayer;
@@ -246,6 +248,15 @@ namespace PurplePlunder.Core.Models
             set { SetProperty(ref _downloadEmbedChapters, value); }
         }
 
+        /// <summary>
+        /// Jellyfin TV show layout and naming, plus .nfo files and thumbnails
+        /// </summary>
+        public bool DownloadJellyfin
+        {
+            get { return _downloadJellyfin; }
+            set { SetProperty(ref _downloadJellyfin, value); }
+        }
+
         public int MaxConnectionCount
         {
             get { return _maxConnectionCount; }
@@ -383,6 +394,7 @@ namespace PurplePlunder.Core.Models
                 DownloadRemoveCompleted = DownloadRemoveCompleted,
                 DownloadDisableConversion = DownloadDisableConversion,
                 DownloadEmbedChapters = DownloadEmbedChapters,
+                DownloadJellyfin = DownloadJellyfin,
                 Theme = Theme,
                 MaxConnectionCount = MaxConnectionCount
             };

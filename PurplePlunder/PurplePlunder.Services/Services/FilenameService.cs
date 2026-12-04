@@ -81,6 +81,70 @@ namespace PurplePlunder.Services.Services
             return filename;
         }
 
+        public string GetJellyfinFolder(string downloadFolder, Vod video)
+        {
+            if (video == null)
+            {
+                throw new ArgumentNullException(nameof(video));
+            }
+
+            string show = SubstituteInvalidChars(CollapseWhitespace(video.Channel), "_").TrimEnd('.', ' ');
+
+            return Path.Combine(downloadFolder, show,
+                "Season " + video.RecordedDate.ToString("yyyy", CultureInfo.InvariantCulture));
+        }
+
+        public string GetJellyfinFilename(Vod video)
+        {
+            if (video == null)
+            {
+                throw new ArgumentNullException(nameof(video));
+            }
+
+            DateTime date = video.RecordedDate;
+
+            // The "s<season>.e<episode>" prefix keeps Jellyfin from reading season and episode numbers out of
+            // dates in the title (e.g. "December 2nd 2026" would otherwise become season 20, episode 26)
+            string name = "s" + date.ToString("yyyy", CultureInfo.InvariantCulture) +
+                          ".e" + date.ToString("MMdd", CultureInfo.InvariantCulture) +
+                          " - " + CollapseWhitespace(video.Channel) +
+                          " - [" + date.ToString("MMMM", CultureInfo.InvariantCulture) + " " +
+                          date.Day.ToString(CultureInfo.InvariantCulture) + GetOrdinalSuffix(date.Day) + " " +
+                          date.ToString("yyyy", CultureInfo.InvariantCulture) + "]";
+
+            string title = CollapseWhitespace(video.Title);
+
+            if (!string.IsNullOrEmpty(title))
+            {
+                name += " " + title;
+            }
+
+            return SubstituteInvalidChars(name, "_").TrimEnd('.', ' ');
+        }
+
+        private static string GetOrdinalSuffix(int day)
+        {
+            if (day % 100 >= 11 && day % 100 <= 13)
+            {
+                return "th";
+            }
+
+            return (day % 10) switch
+            {
+                1 => "st",
+                2 => "nd",
+                3 => "rd",
+                _ => "th"
+            };
+        }
+
+        private static string CollapseWhitespace(string value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                ? string.Empty
+                : string.Join(" ", value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+        }
+
         public string EnsureExtension(string filename, bool disableConversion)
         {
             if (string.IsNullOrWhiteSpace(filename))

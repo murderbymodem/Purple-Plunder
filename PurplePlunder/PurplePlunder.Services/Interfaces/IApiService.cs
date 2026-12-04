@@ -31,8 +31,8 @@ namespace PurplePlunder.Services.Interfaces
         Vod GetArchiveVideoForStream(string userId, string streamId);
 
         /// <summary>
-        /// Returns the chapters (category changes) of a VOD, empty if it has none
+        /// Returns the chapters (category changes), thumbnail and channel picture of a VOD
         /// </summary>
-        List<VideoChapter> GetVideoChapters(string vodId);
+        VideoDetails GetVideoDetails(string vodId);
     }
 }

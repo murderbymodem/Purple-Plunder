@@ -95,7 +95,14 @@ prunes old dated builds, johnvansickle.com refused GitHub's runners), which brok
   chapters longer than ~13 hours (MPEG-TS sources, 1/90000 s) or ~1.6 hours (fMP4 1440p source and live recordings,
   1/720000 s) would be corrupted. `scripts/test-chapters.py` runs in CI
   against the bundled FFmpeg and fails the build if long chapters come out wrong (also guards FFmpeg update PRs).
-  Chapters are fetched after the stream has ended for live captures. A failure to get chapters never fails a download.
+  Twitch returns no `moments` for a stream that stayed in one category; the video's `game` is then used as a single
+  chapter. Live captures refresh the details every 5 minutes and fetch them again after the stream has ended; if the
+  VOD is gone by then, the last copy from the recording is used. A failure to get chapters never fails a download.
+- **Jellyfin mode** (`DownloadJellyfin`): `<folder>/<channel>/Season <year>/s<year>.e<MMdd> - <channel> - [<date>]
+  <title>`, matching Red Rip's "season by year, episode by month+day" scheme. Writes episode `.nfo` + `-thumb.jpg`
+  and, once per show, `tvshow.nfo` + `poster.*` (`JellyfinNfo`, `DownloadService.WriteJellyfinMetadata`). The flag is
+  stored per download (`DownloadParameters.JellyfinMetadata`). Interrupted-recording recovery searches two folder
+  levels deep so it finds recordings in `Season` folders; recovered recordings get no chapters or `.nfo`.
 - **No re-encoding**: FFmpeg only remuxes (`-c copy`), so GPU encoding (AMF, NVENC) would not help.
 - **Start at sign-in, not a Windows service**: services run without a desktop session, so the GUI app can't run as
   one. Unattended machines combine "Start with Windows" with Windows automatic sign-in.

@@ -676,17 +676,20 @@ namespace PurplePlunder.Services.Services
             }
         }
 
-        public List<VideoChapter> GetVideoChapters(string vodId)
+        public VideoDetails GetVideoDetails(string vodId)
         {
             if (string.IsNullOrWhiteSpace(vodId))
             {
                 throw new ArgumentNullException(nameof(vodId));
             }
 
-            // The chapters the Twitch player shows: one "moment" per category change
+            // "moments" are the chapters the Twitch player shows, one per category change. Twitch returns none for a
+            // stream that stayed in one category; that category is the video's "game".
             JObject request = new JObject
             {
-                ["query"] = "query VideoChapters($videoID: ID!) { video(id: $videoID) { " +
+                ["query"] = "query VideoDetails($videoID: ID!) { video(id: $videoID) { " +
+                            "game { displayName } previewThumbnailURL(width: 1280, height: 720) " +
+                            "owner { profileImageURL(width: 600) } " +
                             "moments(momentRequestType: VIDEO_CHAPTER_MARKERS) { edges { node { " +
                             "positionMilliseconds durationMilliseconds description type " +
                             "details { ... on GameChangeMomentDetails { game { displayName } } } } } } } }",
@@ -704,13 +707,18 @@ namespace PurplePlunder.Services.Services
 
                 if (errors != null && errors.Count > 0)
                 {
-                    throw new ApplicationException("Twitch returned an error for the chapters request: " +
+                    throw new ApplicationException("Twitch returned an error for the video details request: " +
                                                    errors[0].Value<string>("message"));
+                }
+
+                if (resultJson.SelectToken("$.data.video", false) is not JObject videoJson)
+                {
+                    throw new ApplicationException("Twitch did not return the video, it may have been deleted.");
                 }
 
                 List<VideoChapter> chapters = new List<VideoChapter>();
 
-                if (resultJson.SelectToken("$.data.video.moments.edges", false) is JArray edges)
+                if (videoJson.SelectToken("moments.edges", false) is JArray edges)
                 {
                     foreach (JToken edge in edges)
                     {
@@ -738,7 +746,24 @@ namespace PurplePlunder.Services.Services
                     }
                 }
 
-                return chapters;
+                string category = videoJson.SelectToken("game.displayName", false)?.Value<string>();
+
+                if (chapters.Count == 0 && !string.IsNullOrWhiteSpace(category))
+                {
+                    chapters.Add(new VideoChapter(0, 0, category));
+                }
+
+                string thumbnail = videoJson.Value<string>("previewThumbnailURL");
+
+                if (string.IsNullOrWhiteSpace(thumbnail) || thumbnail.Contains("/_404/", StringComparison.Ordinal) ||
+                    thumbnail.Contains("404_processing", StringComparison.Ordinal))
+                {
+                    thumbnail = null;
+                }
+
+                string channelImage = videoJson.SelectToken("owner.profileImageURL", false)?.Value<string>();
+
+                return new VideoDetails(chapters, category, thumbnail, channelImage);
             }
         }
 

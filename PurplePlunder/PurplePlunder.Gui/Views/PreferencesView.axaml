@@ -324,6 +324,8 @@
                     <RowDefinition SharedSizeGroup="r1" />
                     <RowDefinition Height="10" />
                     <RowDefinition SharedSizeGroup="r1" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition SharedSizeGroup="r1" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="g2" />
@@ -391,6 +393,7 @@
                 <TextBlock Grid.Row="4" Grid.Column="0" Text="Filename Template" VerticalAlignment="Center" />
                 <TextBox Grid.Row="4" Grid.Column="2"
                          Text="{Binding CurrentPreferences.DownloadFileName}"
+                         IsEnabled="{Binding !CurrentPreferences.DownloadJellyfin}"
                          VerticalAlignment="Center" />
                 <avalonia:Icon Grid.Row="4" Grid.Column="4" Classes="Img_Help" Value="fa-solid fa-circle-question">
                     <ToolTip.Tip>
@@ -530,6 +533,7 @@
 
                 <CheckBox Grid.Row="8" Grid.Column="2"
                           IsChecked="{Binding CurrentPreferences.DownloadSubfoldersForFav}"
+                          IsEnabled="{Binding !CurrentPreferences.DownloadJellyfin}"
                           Content="Create subfolders for favourite channels" VerticalAlignment="Center"
                           HorizontalAlignment="Left" />
                 <avalonia:Icon Grid.Row="8" Grid.Column="4" Classes="Img_Help" Value="fa-solid fa-circle-question">
@@ -599,6 +603,26 @@
                                            Text="Category Chapters" />
                                 <TextBlock TextAlignment="Justify">
                                     Adds a chapter for every category the streamer played (the chapters shown in the Twitch player), so video players can jump between them. Also stores the title, channel, date and link of the VOD in the file. Cropped downloads get the chapters of the selected part. Not available when conversion is disabled.
+                                </TextBlock>
+                            </StackPanel>
+                        </ToolTip>
+                    </ToolTip.Tip>
+                </avalonia:Icon>
+
+                <CheckBox Grid.Row="16" Grid.Column="2"
+                          IsChecked="{Binding CurrentPreferences.DownloadJellyfin}"
+                          Content="Jellyfin naming and metadata"
+                          VerticalAlignment="Center"
+                          HorizontalAlignment="Left" />
+                <avalonia:Icon Grid.Row="16" Grid.Column="4" Classes="Img_Help"
+                               Value="fa-solid fa-circle-question">
+                    <ToolTip.Tip>
+                        <ToolTip Width="350">
+                            <StackPanel>
+                                <TextBlock Classes="TlToolTipHeadlineText"
+                                           Text="Jellyfin" />
+                                <TextBlock TextAlignment="Justify" TextWrapping="Wrap">
+                                    Saves every VOD as a TV episode for a Jellyfin "Shows" library: each channel is a show, each year a season and the episode number is month + day, e.g. "Emiru\Season 2026\s2026.e1202 - Emiru - [December 2nd 2026] Stream title.mp4". Also writes an .nfo file with title, air date and categories, a thumbnail, and the channel's picture as the show poster. The filename template is not used in this mode.
                                 </TextBlock>
                             </StackPanel>
                         </ToolTip>
