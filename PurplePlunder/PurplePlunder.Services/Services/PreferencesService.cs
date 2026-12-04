@@ -52,6 +52,7 @@ namespace PurplePlunder.Services.Services
         private const string DOWNLOAD_REMOVECOMPLETED_EL = "RemoveCompleted";
         private const string DOWNLOAD_DISABLECONVERSION_EL = "DisableConversion";
         private const string DOWNLOAD_EMBEDCHAPTERS_EL = "EmbedChapters";
+        private const string DOWNLOAD_JELLYFIN_EL = "Jellyfin";
 
         private const string MISC_EL = "Misc";
         private const string MISC_USEEXTERNALPLAYER_EL = "UseExternalPlayer";
@@ -262,6 +263,10 @@ namespace PurplePlunder.Services.Services
                 XElement downloadEmbedChaptersEl = new XElement(DOWNLOAD_EMBEDCHAPTERS_EL);
                 downloadEmbedChaptersEl.SetValue(preferences.DownloadEmbedChapters);
                 downloadEl.Add(downloadEmbedChaptersEl);
+
+                XElement downloadJellyfinEl = new XElement(DOWNLOAD_JELLYFIN_EL);
+                downloadJellyfinEl.SetValue(preferences.DownloadJellyfin);
+                downloadEl.Add(downloadJellyfinEl);
 
                 // Miscellanious
                 XElement miscUseExternalPlayerEl = new XElement(MISC_USEEXTERNALPLAYER_EL);
@@ -663,6 +668,20 @@ namespace PurplePlunder.Services.Services
                                     // Value from config file could not be loaded, use default value
                                 }
                             }
+
+                            XElement downloadJellyfinEl = downloadEl.Element(DOWNLOAD_JELLYFIN_EL);
+
+                            if (downloadJellyfinEl != null)
+                            {
+                                try
+                                {
+                                    preferences.DownloadJellyfin = downloadJellyfinEl.GetValueAsBool();
+                                }
+                                catch
+                                {
+                                    // Value from config file could not be loaded, use default value
+                                }
+                            }
                         }
 
                         XElement miscEl = preferencesEl.Element(MISC_EL);
@@ -728,6 +747,7 @@ namespace PurplePlunder.Services.Services
                 DownloadRemoveCompleted = false,
                 DownloadDisableConversion = false,
                 DownloadEmbedChapters = true,
+                DownloadJellyfin = false,
                 MiscUseExternalPlayer = false,
                 MiscExternalPlayer = null,
                 MaxConnectionCount = 10,

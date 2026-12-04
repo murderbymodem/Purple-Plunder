@@ -67,6 +67,11 @@ namespace PurplePlunder.Core.Models
         public bool IsLiveCapture { get; set; }
 
         /// <summary>
+        /// Write Jellyfin metadata (.nfo, thumbnail, show info) next to the video
+        /// </summary>
+        public bool JellyfinMetadata { get; set; }
+
+        /// <summary>
         /// Login of the channel that is captured live
         /// </summary>
         public string LiveChannelLogin { get; set; }

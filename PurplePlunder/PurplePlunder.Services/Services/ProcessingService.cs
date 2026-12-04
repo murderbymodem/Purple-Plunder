@@ -116,7 +116,7 @@ namespace PurplePlunder.Services.Services
 
         public void ConvertVideo(Action<string> log, Action<string> setStatus, Action<double> setProgress,
             Action<bool> setIsIndeterminate, string sourceFile, string outputFile, CropInfo cropInfo,
-            string metadataFile = null)
+            string metadataFile = null, string coverFile = null)
         {
             setStatus("Converting Video");
             setIsIndeterminate(true);
@@ -151,10 +151,29 @@ namespace PurplePlunder.Services.Services
                 psi.ArgumentList.Add(metadataFile);
             }
 
+            if (coverFile != null)
+            {
+                // Thumbnail as cover art (MP4 only, Matroska would turn it into a second video track)
+                psi.ArgumentList.Add("-i");
+                psi.ArgumentList.Add(coverFile);
+            }
+
             psi.ArgumentList.Add("-analyzeduration");
             psi.ArgumentList.Add(int.MaxValue.ToString(CultureInfo.InvariantCulture));
             psi.ArgumentList.Add("-probesize");
             psi.ArgumentList.Add(int.MaxValue.ToString(CultureInfo.InvariantCulture));
+            if (coverFile != null)
+            {
+                psi.ArgumentList.Add("-map");
+                psi.ArgumentList.Add("0:v:0");
+                psi.ArgumentList.Add("-map");
+                psi.ArgumentList.Add("0:a:0?");
+                psi.ArgumentList.Add("-map");
+                psi.ArgumentList.Add((metadataFile != null ? "2" : "1") + ":0");
+                psi.ArgumentList.Add("-disposition:v:1");
+                psi.ArgumentList.Add("attached_pic");
+            }
+
             psi.ArgumentList.Add("-c:v");
             psi.ArgumentList.Add("copy");
             psi.ArgumentList.Add("-c:a");
@@ -255,6 +274,50 @@ namespace PurplePlunder.Services.Services
 
                     throw new ApplicationException("An error occured while converting the video!");
                 }
+            }
+        }
+
+        public bool ExtractFrame(string videoFile, string imageFile, double positionSeconds)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(FFMPEGExe)
+                {
+                    RedirectStandardError = true,
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+
+                foreach (string arg in new[]
+                         {
+                             "-y", "-v", "error", "-ss", positionSeconds.ToString("0.###", CultureInfo.InvariantCulture),
+                             "-i", videoFile, "-frames:v", "1", "-q:v", "2", imageFile
+                         })
+                {
+                    psi.ArgumentList.Add(arg);
+                }
+
+                using (Process p = Process.Start(psi))
+                {
+                    // Read both streams so FFmpeg cannot block on a full pipe
+                    System.Threading.Tasks.Task<string> stdout = p.StandardOutput.ReadToEndAsync();
+                    System.Threading.Tasks.Task<string> stderr = p.StandardError.ReadToEndAsync();
+
+                    if (!p.WaitForExit(120000))
+                    {
+                        p.Kill(true);
+                        return false;
+                    }
+
+                    System.Threading.Tasks.Task.WaitAll(stdout, stderr);
+
+                    return p.ExitCode == 0 && File.Exists(imageFile) && new FileInfo(imageFile).Length > 0;
+                }
+            }
+            catch
+            {
+                return false;
             }
         }
 

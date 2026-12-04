@@ -95,7 +95,20 @@ prunes old dated builds, johnvansickle.com refused GitHub's runners), which brok
   chapters longer than ~13 hours (MPEG-TS sources, 1/90000 s) or ~1.6 hours (fMP4 1440p source and live recordings,
   1/720000 s) would be corrupted. `scripts/test-chapters.py` runs in CI
   against the bundled FFmpeg and fails the build if long chapters come out wrong (also guards FFmpeg update PRs).
-  Chapters are fetched after the stream has ended for live captures. A failure to get chapters never fails a download.
+  Twitch returns no `moments` for a stream that stayed in one category; the video's `game` is then used as a single
+  chapter (`VideoDetails.FromChapterMarkers` is false then). Live captures refresh the details every minute and
+  fetch them again after the stream has ended. Right after a stream ends Twitch can briefly return no markers (a
+  v4.3.2 recording of a two-category stream got no chapters), so the final fetch is retried 3 × 20 s and then falls
+  back to the markers from the recording; markers are never replaced by the single-category fallback. A failure to get chapters never fails a download.
+- **Jellyfin mode** (`DownloadJellyfin`): `<folder>/<channel>/Season <year>/s<year>.e<MMdd> - <channel> - [<date>]
+  <title>`, matching Red Rip's "season by year, episode by month+day" scheme and its embedded-only metadata mode:
+  no `.nfo` files. Tags written during the remux: `title`, `show`, `episode_id` (text: MP4's numeric
+  season/episode tags hold only 0-255), `date`, `synopsis`/`description`, `genre` (categories), `network`. MP4 gets
+  Twitch's thumbnail as `attached_pic` cover (Matroska would make it a second video track, so not for MKV). Files next to
+  it, as in Red Rip: `<video>-thumb.jpg` (Twitch thumbnail, or a frame grabbed with FFmpeg for live recordings) and
+  `poster.*` (channel picture) in the show folder. The flag is stored per download
+  (`DownloadParameters.JellyfinMetadata`). Interrupted-recording recovery searches two folder levels deep so it
+  finds recordings in `Season` folders; recovered recordings get no chapters or tags.
 - **No re-encoding**: FFmpeg only remuxes (`-c copy`), so GPU encoding (AMF, NVENC) would not help.
 - **Start at sign-in, not a Windows service**: services run without a desktop session, so the GUI app can't run as
   one. Unattended machines combine "Start with Windows" with Windows automatic sign-in.

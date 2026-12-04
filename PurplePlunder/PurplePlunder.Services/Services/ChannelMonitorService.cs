@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -296,13 +296,18 @@ namespace PurplePlunder.Services.Services
 
             try
             {
-                // The download folder and its channel subfolders
-                foreach (string folder in new[] { downloadFolder }.Concat(Directory.EnumerateDirectories(downloadFolder)))
+                // The download folder, its channel subfolders and their Jellyfin "Season" folders
+                EnumerationOptions options = new EnumerationOptions
                 {
-                    leftovers.AddRange(Directory.EnumerateFiles(folder, "*" + LiveRecordingWriter.RecordingMarker + ".*")
-                        .Where(f => f.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
-                                    f.EndsWith(".ts", StringComparison.OrdinalIgnoreCase)));
-                }
+                    RecurseSubdirectories = true,
+                    MaxRecursionDepth = 2,
+                    IgnoreInaccessible = true
+                };
+
+                leftovers.AddRange(Directory.EnumerateFiles(downloadFolder,
+                        "*" + LiveRecordingWriter.RecordingMarker + ".*", options)
+                    .Where(f => f.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
+                                f.EndsWith(".ts", StringComparison.OrdinalIgnoreCase)));
             }
             catch (Exception ex)
             {
@@ -382,11 +387,23 @@ namespace PurplePlunder.Services.Services
 
             VodQuality quality = QualitySelector.Select(qualities, prefs.DownloadDefaultQuality);
 
-            string folder = prefs.DownloadSubfoldersForFav && _preferencesService.IsChannelInFavourites(video.Channel)
-                ? Path.Combine(prefs.DownloadFolder, video.Channel)
-                : prefs.DownloadFolder;
+            string folder;
+            string filename;
 
-            string filename = _filenameService.SubstituteWildcards(prefs.DownloadFileName, video, quality);
+            if (prefs.DownloadJellyfin)
+            {
+                folder = _filenameService.GetJellyfinFolder(prefs.DownloadFolder, video);
+                filename = _filenameService.GetJellyfinFilename(video);
+            }
+            else
+            {
+                folder = prefs.DownloadSubfoldersForFav && _preferencesService.IsChannelInFavourites(video.Channel)
+                    ? Path.Combine(prefs.DownloadFolder, video.Channel)
+                    : prefs.DownloadFolder;
+
+                filename = _filenameService.SubstituteWildcards(prefs.DownloadFileName, video, quality);
+            }
+
             filename = _filenameService.EnsureExtension(filename, prefs.DownloadDisableConversion);
             filename = GetUnusedFilename(folder, filename);
 
@@ -394,6 +411,7 @@ namespace PurplePlunder.Services.Services
                 prefs.DownloadDisableConversion)
             {
                 IsLiveCapture = true,
+                JellyfinMetadata = prefs.DownloadJellyfin,
                 LiveChannelLogin = channel.Login,
                 LiveStreamId = stream.StreamId
             };

@@ -36,6 +36,9 @@ namespace PurplePlunder.Services.Services
         private const int LIVE_CHECK_SECONDS = 10;
         private const int LIVE_MAX_PLAYLIST_FAILURES = 3;
         private const int LIVE_GIVE_UP_MINUTES = 10;
+        private const int LIVE_DETAILS_MINUTES = 1;
+        private const int LIVE_DETAILS_RETRIES = 3;
+        private const int LIVE_DETAILS_RETRY_SECONDS = 20;
 
         #endregion Constants
 
@@ -231,15 +234,24 @@ namespace PurplePlunder.Services.Services
                             {
                                 List<string> liveWarnings = CaptureLive(log, setStatus, setIsIndeterminate, tempDir,
                                     downloadParams, playlistInfo, quality, out string recordingFile,
-                                    out double recordedSeconds, cancellationToken);
+                                    out double recordedSeconds, out VideoDetails liveDetails, cancellationToken);
 
-                                // Chapters are complete only now that the stream has ended
+                                // Chapters are complete only now that the stream has ended. If the VOD is gone
+                                // already, the chapters retrieved during the recording are used.
+                                VideoDetails details = GetVideoDetails(log, downloadParams, liveDetails);
+
                                 string liveMetadataFile = disableConversion
                                     ? null
-                                    : CreateMetadataFile(log, downloadParams, tempDir, 0, recordedSeconds);
+                                    : CreateMetadataFile(log, downloadParams, tempDir, details, 0, recordedSeconds);
+
+                                string liveCoverFile = disableConversion
+                                    ? null
+                                    : DownloadCover(log, downloadParams, tempDir, outputFile, details);
 
                                 FinishRecording(log, setStatus, setProgress, setIsIndeterminate, recordingFile,
-                                    outputFile, disableConversion, liveMetadataFile);
+                                    outputFile, disableConversion, liveMetadataFile, liveCoverFile);
+
+                                WriteJellyfinImages(log, downloadParams, outputFile, tempDir, details, recordedSeconds);
 
                                 return liveWarnings;
                             }
@@ -271,22 +283,29 @@ namespace PurplePlunder.Services.Services
                             var processingWarnings = _processingService.ConcatParts(log, setStatus, setProgress, vodPlaylist,
                                 disableConversion ? outputFile : concatFile);
 
+                            double offsetSeconds = cropStart && !disableConversion ? cropStartTime.TotalSeconds : 0;
+                            double lengthSeconds = (cropEnd && !disableConversion ? cropEndTime.TotalSeconds
+                                : downloadParams.Video.Length.TotalSeconds) - offsetSeconds;
+
+                            VideoDetails videoDetails = GetVideoDetails(log, downloadParams, null);
+
                             if (!disableConversion)
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
 
-                                double offsetSeconds = cropStart ? cropStartTime.TotalSeconds : 0;
-                                double lengthSeconds = (cropEnd ? cropEndTime.TotalSeconds
-                                    : downloadParams.Video.Length.TotalSeconds) - offsetSeconds;
+                                string metadataFile = CreateMetadataFile(log, downloadParams, tempDir, videoDetails,
+                                    offsetSeconds, lengthSeconds);
 
-                                string metadataFile = CreateMetadataFile(log, downloadParams, tempDir, offsetSeconds,
-                                    lengthSeconds);
+                                string coverFile = DownloadCover(log, downloadParams, tempDir, outputFile,
+                                    videoDetails);
 
                                 cancellationToken.ThrowIfCancellationRequested();
 
                                 _processingService.ConvertVideo(log, setStatus, setProgress, setIsIndeterminate,
-                                    concatFile, outputFile, cropInfo, metadataFile);
+                                    concatFile, outputFile, cropInfo, metadataFile, coverFile);
                             }
+
+                            WriteJellyfinImages(log, downloadParams, outputFile, tempDir, videoDetails, lengthSeconds);
 
                             List<string> warnings = new List<string>();
                             warnings.AddRange(downloadWarnings);
@@ -483,7 +502,8 @@ namespace PurplePlunder.Services.Services
         private List<string> CaptureLive(Action<string> log, Action<string> setStatus,
             Action<bool> setIsIndeterminate, string tempDir, DownloadParameters downloadParams,
             Dictionary<VodQuality, string> playlistInfo, VodQuality selectedQuality,
-            out string recordingFile, out double recordedSeconds, CancellationToken cancellationToken)
+            out string recordingFile, out double recordedSeconds, out VideoDetails details,
+            CancellationToken cancellationToken)
         {
             LiveRecordingWriter writer = null;
             List<string> warnings = new List<string>();
@@ -512,6 +532,12 @@ namespace PurplePlunder.Services.Services
             DateTime lastLiveCheck = DateTime.MinValue;
             int playlistFailures = 0;
             bool streamEnded = false;
+
+            // Chapters are retrieved now and then, so they are there even if the VOD is deleted right after the stream
+            bool wantDetails = _preferencesService.CurrentPreferences.DownloadEmbedChapters ||
+                               downloadParams.JellyfinMetadata;
+            DateTime lastDetails = DateTime.MinValue;
+            details = null;
 
             KeepSystemAwake(true);
 
@@ -609,6 +635,23 @@ namespace PurplePlunder.Services.Services
                     {
                         // One last pass after the stream ended has been done, nothing left to fetch
                         break;
+                    }
+
+                    if (wantDetails && DateTime.UtcNow - lastDetails > TimeSpan.FromMinutes(LIVE_DETAILS_MINUTES))
+                    {
+                        lastDetails = DateTime.UtcNow;
+
+                        try
+                        {
+                            VideoDetails current = _apiService.GetVideoDetails(vodId);
+
+                            // Never replace chapter markers with the single-category fallback
+                            details = current.WithChaptersFrom(details);
+                        }
+                        catch
+                        {
+                            // Keep the last chapters, the next attempt follows in a few minutes
+                        }
                     }
 
                     // Only ask the API once the playlist stops growing, to keep the checks cheap.
@@ -784,16 +827,85 @@ namespace PurplePlunder.Services.Services
         }
 
         /// <summary>
-        /// Writes the video info (title, channel, date) and the category chapters of the VOD to an FFmpeg metadata
-        /// file. Returns null if the option is off or nothing could be retrieved; a download never fails because of
-        /// it.
+        /// Retrieves chapters, thumbnail and channel picture if chapters or Jellyfin metadata are wanted. Returns
+        /// <paramref name="fallback"/> if that fails; a download never fails because of it.
+        /// </summary>
+        private VideoDetails GetVideoDetails(Action<string> log, DownloadParameters downloadParams,
+            VideoDetails recorded)
+        {
+            if (!_preferencesService.CurrentPreferences.DownloadEmbedChapters && !downloadParams.JellyfinMetadata)
+            {
+                return null;
+            }
+
+            log(Environment.NewLine + Environment.NewLine + "Retrieving chapters and video details...");
+
+            VideoDetails details = null;
+
+            for (int attempt = 1; attempt <= 1 + LIVE_DETAILS_RETRIES; attempt++)
+            {
+                if (attempt > 1)
+                {
+                    // Right after a stream has ended, Twitch may not have the chapter markers ready
+                    log(Environment.NewLine + "Twitch has no chapter markers yet, trying again in " +
+                        LIVE_DETAILS_RETRY_SECONDS + " seconds...");
+                    Thread.Sleep(TimeSpan.FromSeconds(LIVE_DETAILS_RETRY_SECONDS));
+                }
+
+                try
+                {
+                    details = _apiService.GetVideoDetails(downloadParams.Video.Id);
+
+                    if (attempt == 1)
+                    {
+                        log(" done!");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    log((attempt == 1 ? " failed!" : "") + Environment.NewLine + ex.Message);
+                    details = null;
+                    break;
+                }
+
+                if (details.FromChapterMarkers || recorded == null || !recorded.FromChapterMarkers)
+                {
+                    break;
+                }
+            }
+
+            if (recorded != null && (details == null || (!details.FromChapterMarkers && recorded.FromChapterMarkers)))
+            {
+                // Twitch may have no chapter markers for a short time after the stream has ended, or the VOD may be
+                // gone. The markers retrieved during the recording are complete up to the last category change.
+                log(Environment.NewLine + "Using the chapters retrieved during the recording.");
+                details = details?.WithChaptersFrom(recorded) ?? recorded;
+            }
+
+            if (details != null)
+            {
+                log(Environment.NewLine + "Chapters" + (details.FromChapterMarkers ? "" : " (category of the video)") +
+                    ": " + (details.Chapters.Count == 0
+                        ? "none"
+                        : string.Join(", ", details.Chapters.Select(c =>
+                            TimeSpan.FromMilliseconds(c.StartMilliseconds).ToDaylessString() + " " + c.Title))));
+            }
+
+            return details;
+        }
+
+        /// <summary>
+        /// Writes the video info (title, channel, date), the category chapters and, in Jellyfin mode, the episode
+        /// tags Jellyfin reads to an FFmpeg metadata file. Returns null if there is nothing to write.
         /// </summary>
         /// <param name="offsetSeconds">VOD time at which the downloaded file starts</param>
         /// <param name="lengthSeconds">Length of the downloaded file</param>
         private string CreateMetadataFile(Action<string> log, DownloadParameters downloadParams, string tempDir,
-            double offsetSeconds, double lengthSeconds)
+            VideoDetails details, double offsetSeconds, double lengthSeconds)
         {
-            if (!_preferencesService.CurrentPreferences.DownloadEmbedChapters)
+            bool embedChapters = _preferencesService.CurrentPreferences.DownloadEmbedChapters;
+
+            if (!embedChapters && !downloadParams.JellyfinMetadata)
             {
                 return null;
             }
@@ -801,30 +913,51 @@ namespace PurplePlunder.Services.Services
             try
             {
                 Vod video = downloadParams.Video;
+                DateTime date = video.RecordedDate;
 
                 Dictionary<string, string> tags = new Dictionary<string, string>
                 {
                     ["title"] = video.Title,
                     ["artist"] = video.Channel,
-                    ["date"] = video.RecordedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["date"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     ["comment"] = video.Url?.ToString()
                 };
 
-                List<(long Start, long End, string Title)> chapters = new List<(long Start, long End, string Title)>();
-
-                log(Environment.NewLine + Environment.NewLine + "Retrieving chapters...");
-
-                try
+                if (downloadParams.JellyfinMetadata)
                 {
-                    chapters = VideoMetadataFile.FitChapters(_apiService.GetVideoChapters(video.Id),
-                        (long)Math.Round(offsetSeconds * 1000), (long)Math.Round(lengthSeconds * 1000));
+                    // Read by Jellyfin with "Prefer embedded episode information/titles over filenames". The episode
+                    // number is text (episode_id): MP4's numeric season/episode tags hold only 0-255. The season
+                    // comes from the "Season <year>" folder.
+                    List<string> categories = (details?.Chapters ?? new List<VideoChapter>())
+                        .Select(c => c.Title?.Trim())
+                        .Where(t => !string.IsNullOrEmpty(t))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
 
-                    log(" done! (" + chapters.Count + (chapters.Count == 1 ? " chapter)" : " chapters)"));
+                    string plot = video.Title;
+
+                    if (categories.Count > 0)
+                    {
+                        plot += "\n\nCategories: " + string.Join(", ", categories);
+                    }
+
+                    if (video.Url != null)
+                    {
+                        plot += "\n\n" + video.Url;
+                    }
+
+                    tags["show"] = video.Channel;
+                    tags["episode_id"] = date.ToString("MMdd", CultureInfo.InvariantCulture).TrimStart('0');
+                    tags["synopsis"] = plot;
+                    tags["description"] = plot;
+                    tags["genre"] = string.Join("; ", categories);
+                    tags["network"] = "Twitch";
                 }
-                catch (Exception ex)
-                {
-                    log(" failed, the video is saved without chapters!" + Environment.NewLine + ex.Message);
-                }
+
+                List<(long Start, long End, string Title)> chapters = embedChapters
+                    ? VideoMetadataFile.FitChapters(details?.Chapters, (long)Math.Round(offsetSeconds * 1000),
+                        (long)Math.Round(lengthSeconds * 1000))
+                    : null;
 
                 string content = VideoMetadataFile.Create(tags, chapters);
 
@@ -846,11 +979,117 @@ namespace PurplePlunder.Services.Services
         }
 
         /// <summary>
+        /// Jellyfin mode: downloads Twitch's thumbnail to embed it as cover art (MP4 only). Live recordings have no
+        /// thumbnail yet; Jellyfin then takes a frame from the video.
+        /// </summary>
+        private string DownloadCover(Action<string> log, DownloadParameters downloadParams, string tempDir,
+            string outputFile, VideoDetails details)
+        {
+            if (!downloadParams.JellyfinMetadata || details?.ThumbnailUrl == null ||
+                !outputFile.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            string coverFile = Path.Combine(tempDir, "cover.jpg");
+            return DownloadImage(details.ThumbnailUrl, coverFile, log) ? coverFile : null;
+        }
+
+        /// <summary>
+        /// Jellyfin mode, like Red Rip: the episode thumbnail as "&lt;video name&gt;-thumb.jpg" next to the video
+        /// (Twitch's thumbnail, or a frame of the video for live recordings, which have none yet) and the channel
+        /// picture as the show poster ("poster.*" in the channel folder, the parent of "Season &lt;year&gt;") unless
+        /// there is one already. Never fails the download.
+        /// </summary>
+        private void WriteJellyfinImages(Action<string> log, DownloadParameters downloadParams, string videoFile,
+            string tempDir, VideoDetails details, double lengthSeconds)
+        {
+            if (!downloadParams.JellyfinMetadata || !File.Exists(videoFile))
+            {
+                return;
+            }
+
+            try
+            {
+                string folder = Path.GetDirectoryName(videoFile);
+                string thumbFile = Path.Combine(folder, Path.GetFileNameWithoutExtension(videoFile) + "-thumb.jpg");
+                string coverFile = Path.Combine(tempDir, "cover.jpg");
+
+                if (File.Exists(coverFile))
+                {
+                    File.Copy(coverFile, thumbFile, true);
+                }
+                else if (!DownloadImage(details?.ThumbnailUrl, thumbFile, log))
+                {
+                    double position = Math.Min(600, Math.Max(0, lengthSeconds / 10));
+
+                    if (!_processingService.ExtractFrame(videoFile, thumbFile, position))
+                    {
+                        log(Environment.NewLine + "No thumbnail could be created.");
+                    }
+                }
+
+                string showFolder = folder;
+
+                if (Path.GetFileName(showFolder).StartsWith("Season ", StringComparison.OrdinalIgnoreCase))
+                {
+                    showFolder = Path.GetDirectoryName(showFolder);
+                }
+
+                string url = details?.ChannelImageUrl;
+
+                if (!string.IsNullOrWhiteSpace(url) && !Directory.EnumerateFiles(showFolder, "poster.*").Any())
+                {
+                    string ext = Path.GetExtension(new Uri(url).AbsolutePath);
+                    DownloadImage(url, Path.Combine(showFolder, "poster" + (string.IsNullOrEmpty(ext) ? ".jpg" : ext)),
+                        log);
+                }
+            }
+            catch (Exception ex)
+            {
+                log(Environment.NewLine + "Saving the Jellyfin images failed: " + ex.Message);
+            }
+        }
+
+        private static bool DownloadImage(string url, string file, Action<string> log)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return false;
+            }
+
+            try
+            {
+                using (WebClient webClient = new WebClient())
+                {
+                    webClient.DownloadFile(url, file);
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                log(Environment.NewLine + "Downloading '" + url + "' failed: " + ex.Message);
+
+                try
+                {
+                    File.Delete(file);
+                }
+                catch
+                {
+                    // Nothing to clean up
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Turns the finished recording into the final video with a lossless stream copy
         /// </summary>
         private void FinishRecording(Action<string> log, Action<string> setStatus, Action<double> setProgress,
             Action<bool> setIsIndeterminate, string recordingFile, string outputFile, bool disableConversion,
-            string metadataFile)
+            string metadataFile, string coverFile)
         {
             CheckOutputDirectory(log, Path.GetDirectoryName(outputFile));
 
@@ -862,7 +1101,7 @@ namespace PurplePlunder.Services.Services
             }
 
             _processingService.ConvertVideo(log, setStatus, setProgress, setIsIndeterminate,
-                recordingFile, outputFile, new CropInfo(false, false, 0, 0), metadataFile);
+                recordingFile, outputFile, new CropInfo(false, false, 0, 0), metadataFile, coverFile);
 
             FileSystem.DeleteFile(recordingFile);
         }
