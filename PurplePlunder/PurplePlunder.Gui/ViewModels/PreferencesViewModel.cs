@@ -1,4 +1,4 @@
-using System.Windows.Input;
+﻿using System.Windows.Input;
 using Avalonia;
 using CommunityToolkit.Mvvm.Input;
 using ReactiveUI;
@@ -23,8 +23,6 @@ namespace PurplePlunder.Gui.ViewModels
 
         private Preferences _currentPreferences;
 
-        private ICommand _addFavouriteChannelCommand;
-        private ICommand _removeFavouriteChannelCommand;
         private ICommand _chooseDownloadTempFolderCommand;
         private ICommand _chooseDownloadFolderCommand;
         private ICommand _chooseExternalPlayerCommand;
@@ -34,7 +32,6 @@ namespace PurplePlunder.Gui.ViewModels
         private ICommand _defaultsCommand;
 
         private readonly object _commandLockObject;
-        private bool _isChannelDropDownOpen;
 
         #endregion Fields
 
@@ -90,32 +87,6 @@ namespace PurplePlunder.Gui.ViewModels
         public string StartWithSystemText => OperatingSystem.IsWindows()
             ? "Start with Windows"
             : "Start when I sign in";
-
-        public ICommand AddFavouriteChannelCommand
-        {
-            get
-            {
-                if (_addFavouriteChannelCommand == null)
-                {
-                    _addFavouriteChannelCommand = new DelegateCommand(AddFavouriteChannel);
-                }
-
-                return _addFavouriteChannelCommand;
-            }
-        }
-
-        public ICommand RemoveFavouriteChannelCommand
-        {
-            get
-            {
-                if (_removeFavouriteChannelCommand == null)
-                {
-                    _removeFavouriteChannelCommand = new DelegateCommand(RemoveFavouriteChannel);
-                }
-
-                return _removeFavouriteChannelCommand;
-            }
-        }
 
         public ICommand ChooseDownloadTempFolderCommand
         {
@@ -211,67 +182,6 @@ namespace PurplePlunder.Gui.ViewModels
         #endregion Properties
 
         #region Methods
-
-        private void AddFavouriteChannel()
-        {
-            try
-            {
-                lock (_commandLockObject)
-                {
-                    string currentChannel = CurrentPreferences.SearchChannelName;
-
-                    if (!string.IsNullOrWhiteSpace(currentChannel))
-                    {
-                        string existingEntry = CurrentPreferences.SearchFavouriteChannels.FirstOrDefault(channel =>
-                            channel.Equals(currentChannel, StringComparison.OrdinalIgnoreCase));
-
-                        if (!string.IsNullOrWhiteSpace(existingEntry))
-                        {
-                            CurrentPreferences.SearchChannelName = existingEntry;
-                        }
-                        else
-                        {
-                            CurrentPreferences.SearchFavouriteChannels.Add(currentChannel);
-                        }
-
-                        _notificationService.ShowNotification($"'{currentChannel}' added!");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                _dialogService.ShowAndLogException(ex);
-            }
-        }
-
-        private void RemoveFavouriteChannel()
-        {
-            try
-            {
-                lock (_commandLockObject)
-                {
-                    string currentChannel = CurrentPreferences.SearchChannelName;
-
-                    if (!string.IsNullOrWhiteSpace(currentChannel))
-                    {
-                        string existingEntry = CurrentPreferences.SearchFavouriteChannels.FirstOrDefault(channel =>
-                            channel.Equals(currentChannel, StringComparison.OrdinalIgnoreCase));
-
-                        if (!string.IsNullOrWhiteSpace(existingEntry))
-                        {
-                            CurrentPreferences.SearchFavouriteChannels.Remove(existingEntry);
-                            CurrentPreferences.SearchChannelName =
-                                CurrentPreferences.SearchFavouriteChannels.FirstOrDefault();
-                            _notificationService.ShowNotification($"'{currentChannel}' removed!");
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                _dialogService.ShowAndLogException(ex);
-            }
-        }
 
         private void ChooseDownloadTempFolder()
         {
@@ -476,12 +386,6 @@ namespace PurplePlunder.Gui.ViewModels
             }
         }
 
-        public bool IsChannelDropDownOpen
-        {
-            get => _isChannelDropDownOpen;
-            set => SetProperty(ref _isChannelDropDownOpen, value);
-        }
-
         protected override List<MenuCommand> BuildMenu()
         {
             List<MenuCommand> menuCommands = base.BuildMenu();
@@ -496,13 +400,6 @@ namespace PurplePlunder.Gui.ViewModels
             menuCommands.Add(new MenuCommand(DefaultsCommand, "Default", "fa-solid fa-wrench"));
 
             return menuCommands;
-        }
-
-        [RelayCommand]
-        private void OpenDropdown()
-        {
-            CurrentPreferences.SearchChannelName = string.Empty;
-            IsChannelDropDownOpen = true;
         }
 
         #endregion Methods

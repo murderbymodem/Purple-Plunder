@@ -327,54 +327,10 @@ namespace PurplePlunder.Services.Services
             {
                 return SearchUrls(searchParams.Urls);
             }
-            else if (searchType == SearchType.Favorites)
-            {
-                return SearchFavorites(
-                    searchParams.VideoType,
-                    searchParams.LoadFrom.Value,
-                    searchParams.LoadTo.Value
-                );
-            }
             else
             {
                 return SearchIds(searchParams.Ids);
             }
-        }
-
-        private ObservableCollection<Vod> SearchFavorites(
-            VideoType videoType,
-            DateTime loadFrom,
-            DateTime loadTo
-        )
-        {
-            var results = new ObservableCollection<Vod>();
-            var favoriteChannels =
-                _preferencesService.CurrentPreferences.SearchFavouriteChannels.ToArray();
-            foreach (var channel in favoriteChannels)
-            {
-                if (!ChannelExists(channel))
-                {
-                    var message = $"Can't load videos from channel '{channel}'";
-                    _eventAggregator.GetEvent<LogEvent>().PublishOnUiThread(message);
-                    continue;
-                }
-
-                var videos = SearchChannel(
-                    channel,
-                    videoType,
-                    LoadLimitType.Timespan,
-                    loadFrom,
-                    loadTo,
-                    0
-                );
-                results.AddRange(videos);
-            }
-
-            results = new ObservableCollection<Vod>(
-                results.OrderByDescending(video => video.RecordedDate)
-            );
-
-            return results;
         }
 
         private ObservableCollection<Vod> SearchChannel(

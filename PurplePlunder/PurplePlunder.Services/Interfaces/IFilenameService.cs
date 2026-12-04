@@ -12,6 +12,11 @@ namespace PurplePlunder.Services.Interfaces
         string EnsureExtension(string filename, bool disableConversion);
 
         /// <summary>
+        /// The channel's subfolder of the download folder, "&lt;download folder&gt;\&lt;channel&gt;"
+        /// </summary>
+        string GetChannelFolder(string downloadFolder, Vod video);
+
+        /// <summary>
         /// Jellyfin TV show layout: "&lt;download folder&gt;\&lt;channel&gt;\Season &lt;year&gt;"
         /// </summary>
         string GetJellyfinFolder(string downloadFolder, Vod video);

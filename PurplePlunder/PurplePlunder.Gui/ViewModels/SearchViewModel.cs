@@ -1,3 +1,5 @@
+﻿using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using PurplePlunder.Core.Enums;
@@ -27,6 +29,7 @@ namespace PurplePlunder.Gui.ViewModels
         private readonly IPreferencesService _preferencesService;
         private readonly IEventAggregator _eventAggregator;
         private readonly INotificationService _notificationService;
+        private readonly IChannelMonitorService _channelMonitorService;
 
         private readonly object _commandLockObject;
         private bool _isDropdownOpen;
@@ -42,9 +45,11 @@ namespace PurplePlunder.Gui.ViewModels
             INavigationService navigationService,
             IPreferencesService preferencesService,
             IEventAggregator eventAggregator,
-            INotificationService notificationService
+            INotificationService notificationService,
+            IChannelMonitorService channelMonitorService
         )
         {
+            _channelMonitorService = channelMonitorService;
             _apiService = apiService;
             _searchService = searchService;
             _dialogService = dialogService;
@@ -80,9 +85,12 @@ namespace PurplePlunder.Gui.ViewModels
             set { SetProperty(ref _searchParams, value, nameof(SearchParams)); }
         }
 
-        public RangeObservableCollection<string> FavChannels
+        /// <summary>
+        /// Suggestions for the channel box: the channels of the channel monitor
+        /// </summary>
+        public List<string> MonitoredChannels
         {
-            get { return _preferencesService.CurrentPreferences.SearchFavouriteChannels; }
+            get { return _channelMonitorService.Channels.Select(c => c.Login).OrderBy(l => l).ToList(); }
         }
 
         public ICommand ClearUrlsCommand

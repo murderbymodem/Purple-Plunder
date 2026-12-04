@@ -4,8 +4,7 @@
     {
         Channel,
         Urls,
-        Ids,
-        Favorites
+        Ids
     }
 }
 
