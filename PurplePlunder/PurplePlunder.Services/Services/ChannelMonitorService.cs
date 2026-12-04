@@ -397,9 +397,7 @@ namespace PurplePlunder.Services.Services
             }
             else
             {
-                folder = prefs.DownloadSubfoldersForFav && _preferencesService.IsChannelInFavourites(video.Channel)
-                    ? Path.Combine(prefs.DownloadFolder, video.Channel)
-                    : prefs.DownloadFolder;
+                folder = _filenameService.GetChannelFolder(prefs.DownloadFolder, video);
 
                 filename = _filenameService.SubstituteWildcards(prefs.DownloadFileName, video, quality);
             }

@@ -109,6 +109,10 @@ prunes old dated builds, johnvansickle.com refused GitHub's runners), which brok
   `poster.*` (channel picture) in the show folder. The flag is stored per download
   (`DownloadParameters.JellyfinMetadata`). Interrupted-recording recovery searches two folder levels deep so it
   finds recordings in `Season` folders; recovered recordings get no chapters or tags.
+- **Channel subfolders, no favorites**: downloads and recordings always go to `<download folder>/<channel display
+  name>/` (`FilenameService.GetChannelFolder`). The inherited Favourite Channels list, its search tab and the
+  "subfolders for favourite channels" option were removed; the search dialog's channel box suggests the monitored
+  channels, and Preferences keeps a single "Default Channel" (also used by "Search on Startup").
 - **No re-encoding**: FFmpeg only remuxes (`-c copy`), so GPU encoding (AMF, NVENC) would not help.
 - **Start at sign-in, not a Windows service**: services run without a desktop session, so the GUI app can't run as
   one. Unattended machines combine "Start with Windows" with Windows automatic sign-in.

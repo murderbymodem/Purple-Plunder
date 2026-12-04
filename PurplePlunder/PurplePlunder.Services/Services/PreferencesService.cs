@@ -35,7 +35,6 @@ namespace PurplePlunder.Services.Services
         private const string APP_SHOWDONATIONBUTTON_EL = "ShowDonationButton";
 
         private const string SEARCH_EL = "Search";
-        private const string SEARCH_FAVCHANNELS_EL = "FavChannels";
         private const string SEARCH_CHANNELNAME_EL = "ChannelName";
         private const string SEARCH_VIDEOTYPE_EL = "VideoType";
         private const string SEARCH_LOADLIMITTYPE_EL = "LoadLimitType";
@@ -48,7 +47,6 @@ namespace PurplePlunder.Services.Services
         private const string DOWNLOAD_FOLDER_EL = "Folder";
         private const string DOWNLOAD_FILENAME_EL = "FileName";
         private const string DOWNLOAD_DEFAULTQUALITY_EL = "DefaultQuality";
-        private const string DOWNLOAD_SUBFOLDERSFORFAV_EL = "SubfoldersForFav";
         private const string DOWNLOAD_REMOVECOMPLETED_EL = "RemoveCompleted";
         private const string DOWNLOAD_DISABLECONVERSION_EL = "DisableConversion";
         private const string DOWNLOAD_EMBEDCHAPTERS_EL = "EmbedChapters";
@@ -111,33 +109,6 @@ namespace PurplePlunder.Services.Services
 
         #region Methods
 
-        public bool IsChannelInFavourites(string channel)
-        {
-            if (string.IsNullOrWhiteSpace(channel))
-            {
-                return false;
-            }
-
-            string searchChannelName = CurrentPreferences.SearchChannelName;
-
-            if (!string.IsNullOrWhiteSpace(searchChannelName) &&
-                searchChannelName.Equals(channel, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            string existingEntry =
-                CurrentPreferences.SearchFavouriteChannels.FirstOrDefault(c =>
-                    c.Equals(channel, StringComparison.OrdinalIgnoreCase));
-
-            if (!string.IsNullOrWhiteSpace(existingEntry))
-            {
-                return true;
-            }
-
-            return false;
-        }
-
         public void Save(Preferences preferences)
         {
             lock (_commandLockObject)
@@ -186,14 +157,6 @@ namespace PurplePlunder.Services.Services
                 appEl.Add(appShowDonationButtonEl);
 
                 // Search
-                RangeObservableCollection<string> favChannels = preferences.SearchFavouriteChannels;
-
-                if (favChannels != null && favChannels.Count > 0)
-                {
-                    XElement favChannelsEl = new XElement(SEARCH_FAVCHANNELS_EL);
-                    favChannelsEl.SetValue(string.Join(";", preferences.SearchFavouriteChannels));
-                    searchEl.Add(favChannelsEl);
-                }
 
                 if (!string.IsNullOrWhiteSpace(preferences.SearchChannelName))
                 {
@@ -247,10 +210,6 @@ namespace PurplePlunder.Services.Services
                 XElement downloadDefaultQualityEl = new XElement(DOWNLOAD_DEFAULTQUALITY_EL);
                 downloadDefaultQualityEl.SetValue(preferences.DownloadDefaultQuality.VerticalResolution);
                 downloadEl.Add(downloadDefaultQualityEl);
-
-                XElement downloadSubfoldersForFavEl = new XElement(DOWNLOAD_SUBFOLDERSFORFAV_EL);
-                downloadSubfoldersForFavEl.SetValue(preferences.DownloadSubfoldersForFav);
-                downloadEl.Add(downloadSubfoldersForFavEl);
 
                 XElement downloadRemoveCompletedEl = new XElement(DOWNLOAD_REMOVECOMPLETED_EL);
                 downloadRemoveCompletedEl.SetValue(preferences.DownloadRemoveCompleted);
@@ -437,30 +396,6 @@ namespace PurplePlunder.Services.Services
 
                         if (searchEl != null)
                         {
-                            XElement searchFavChannelsEl = searchEl.Element(SEARCH_FAVCHANNELS_EL);
-
-                            if (searchFavChannelsEl != null)
-                            {
-                                try
-                                {
-                                    string favChannelsStr = searchFavChannelsEl.GetValueAsString();
-
-                                    if (!string.IsNullOrWhiteSpace(favChannelsStr))
-                                    {
-                                        string[] channelList = favChannelsStr.Split(new char[] { ';' },
-                                            StringSplitOptions.RemoveEmptyEntries);
-
-                                        if (channelList.Length > 0)
-                                        {
-                                            preferences.SearchFavouriteChannels.AddRange(channelList);
-                                        }
-                                    }
-                                }
-                                catch
-                                {
-                                    // Value from config file could not be parsed
-                                }
-                            }
 
                             XElement searchChannelNameEl = searchEl.Element(SEARCH_CHANNELNAME_EL);
 
@@ -605,20 +540,6 @@ namespace PurplePlunder.Services.Services
                                 {
                                     preferences.DownloadDefaultQuality = Preferences.DefaultQualities.Find(q =>
                                         q.VerticalResolution == downloadDefaultQualityEl.GetValueAsInt());
-                                }
-                                catch
-                                {
-                                    // Value from config file could not be loaded, use default value
-                                }
-                            }
-
-                            XElement donwloadSubfolderForFavEl = downloadEl.Element(DOWNLOAD_SUBFOLDERSFORFAV_EL);
-
-                            if (donwloadSubfolderForFavEl != null)
-                            {
-                                try
-                                {
-                                    preferences.DownloadSubfoldersForFav = donwloadSubfolderForFavEl.GetValueAsBool();
                                 }
                                 catch
                                 {

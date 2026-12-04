@@ -174,44 +174,17 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="Favourite Channels" VerticalAlignment="Center"
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Default Channel" VerticalAlignment="Center"
                            HorizontalAlignment="Right" />
-                <Grid Grid.Row="0" Grid.Column="2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="5" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="5" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="5" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <AutoCompleteBox Grid.Column="0" Grid.Row="0"
-                                     ItemsSource="{Binding CurrentPreferences.SearchFavouriteChannels, Mode=OneWay}"
-                                     MinimumPrefixLength="0"
-                                     IsDropDownOpen="{Binding IsChannelDropDownOpen, Mode=TwoWay}"
-                                     Text="{Binding CurrentPreferences.SearchChannelName}"
-                                     IsTextCompletionEnabled="True" />
-                    <Button Grid.Column="2" Classes="TlMiniButton"
-                            Command="{Binding OpenDropdownCommand}">
-                        <avalonia:Icon Value="fa-solid fa-bars" Width="11" Height="11" RenderTransformOrigin="0.5,0.5" />
-                    </Button>
-                    <Button Grid.Column="4" Classes="TlMiniButton"
-                            Command="{Binding AddFavouriteChannelCommand}">
-                        <avalonia:Icon Value="fa-solid fa-plus" Width="11" Height="11" RenderTransformOrigin="0.5,0.5" />
-                    </Button>
-                    <Button Grid.Column="6" Classes="TlMiniButton"
-                            Command="{Binding RemoveFavouriteChannelCommand}">
-                        <avalonia:Icon Value="fa-solid fa-minus" Width="11" Height="11" RenderTransformOrigin="0.5,0.5" />
-                    </Button>
-                </Grid>
+                <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding CurrentPreferences.SearchChannelName}"
+                         VerticalAlignment="Center" />
                 <avalonia:Icon Grid.Row="0" Grid.Column="4" Classes="Img_Help" Value="fa-solid fa-circle-question">
                     <ToolTip.Tip>
                         <ToolTip Width="350">
                             <StackPanel>
-                                <TextBlock Classes="TlToolTipHeadlineText" Text="Favourite Channels" />
-                                <TextBlock TextAlignment="Justify">
-                                    Specify a list of your favourite channels for the search dialog. The one selected here will be pre-selected in the search dialog. Use the +/- buttons in order to add/remove channels to/from the dropdown list.
+                                <TextBlock Classes="TlToolTipHeadlineText" Text="Default Channel" />
+                                <TextBlock TextAlignment="Justify" TextWrapping="Wrap">
+                                    The channel that is filled in when you open the search dialog, and that is searched when "Search on Startup" is enabled. The channel box in the search dialog also suggests the channels of the channel monitor.
                                 </TextBlock>
                             </StackPanel>
                         </ToolTip>
@@ -309,8 +282,6 @@
 
             <Grid Grid.Row="5" Margin="15,0,0,0">
                 <Grid.RowDefinitions>
-                    <RowDefinition SharedSizeGroup="r1" />
-                    <RowDefinition Height="10" />
                     <RowDefinition SharedSizeGroup="r1" />
                     <RowDefinition Height="10" />
                     <RowDefinition SharedSizeGroup="r1" />
@@ -463,45 +434,45 @@
                                     <TextBlock Grid.Row="8" Grid.Column="2" Text="Video Resolution" />
                                     <TextBlock Grid.Row="8" Grid.Column="4" Text="1920x1080" />
 
-                                    <TextBlock Grid.Row="10" Grid.Column="0" Text="{}{year}" />
-                                    <TextBlock Grid.Row="10" Grid.Column="2" Text="Year" />
-                                    <TextBlock Grid.Row="10" Grid.Column="4" Text="2022" />
+                                    <TextBlock Grid.Row="8" Grid.Column="0" Text="{}{year}" />
+                                    <TextBlock Grid.Row="8" Grid.Column="2" Text="Year" />
+                                    <TextBlock Grid.Row="8" Grid.Column="4" Text="2022" />
 
-                                    <TextBlock Grid.Row="12" Grid.Column="0" Text="{}{month}" />
-                                    <TextBlock Grid.Row="12" Grid.Column="2" Text="Month" />
-                                    <TextBlock Grid.Row="12" Grid.Column="4" Text="07" />
+                                    <TextBlock Grid.Row="10" Grid.Column="0" Text="{}{month}" />
+                                    <TextBlock Grid.Row="10" Grid.Column="2" Text="Month" />
+                                    <TextBlock Grid.Row="10" Grid.Column="4" Text="07" />
 
-                                    <TextBlock Grid.Row="14" Grid.Column="0" Text="{}{day}" />
-                                    <TextBlock Grid.Row="14" Grid.Column="2" Text="Day" />
-                                    <TextBlock Grid.Row="14" Grid.Column="4" Text="25" />
+                                    <TextBlock Grid.Row="12" Grid.Column="0" Text="{}{day}" />
+                                    <TextBlock Grid.Row="12" Grid.Column="2" Text="Day" />
+                                    <TextBlock Grid.Row="12" Grid.Column="4" Text="25" />
 
-                                    <TextBlock Grid.Row="16" Grid.Column="0" Text="{}{hr24}" />
-                                    <TextBlock Grid.Row="16" Grid.Column="2" Text="Hour (00-23)" />
-                                    <TextBlock Grid.Row="16" Grid.Column="4" Text="07" />
+                                    <TextBlock Grid.Row="14" Grid.Column="0" Text="{}{hr24}" />
+                                    <TextBlock Grid.Row="14" Grid.Column="2" Text="Hour (00-23)" />
+                                    <TextBlock Grid.Row="14" Grid.Column="4" Text="07" />
 
-                                    <TextBlock Grid.Row="18" Grid.Column="0" Text="{}{hr}" />
-                                    <TextBlock Grid.Row="18" Grid.Column="2" Text="Hour (00-11)" />
-                                    <TextBlock Grid.Row="18" Grid.Column="4" Text="19" />
+                                    <TextBlock Grid.Row="16" Grid.Column="0" Text="{}{hr}" />
+                                    <TextBlock Grid.Row="16" Grid.Column="2" Text="Hour (00-11)" />
+                                    <TextBlock Grid.Row="16" Grid.Column="4" Text="19" />
 
-                                    <TextBlock Grid.Row="20" Grid.Column="0" Text="{}{min}" />
-                                    <TextBlock Grid.Row="20" Grid.Column="2" Text="Minutes" />
-                                    <TextBlock Grid.Row="20" Grid.Column="4" Text="47" />
+                                    <TextBlock Grid.Row="18" Grid.Column="0" Text="{}{min}" />
+                                    <TextBlock Grid.Row="18" Grid.Column="2" Text="Minutes" />
+                                    <TextBlock Grid.Row="18" Grid.Column="4" Text="47" />
 
-                                    <TextBlock Grid.Row="22" Grid.Column="0" Text="{}{sec}" />
-                                    <TextBlock Grid.Row="22" Grid.Column="2" Text="Seconds" />
-                                    <TextBlock Grid.Row="22" Grid.Column="4" Text="55" />
+                                    <TextBlock Grid.Row="20" Grid.Column="0" Text="{}{sec}" />
+                                    <TextBlock Grid.Row="20" Grid.Column="2" Text="Seconds" />
+                                    <TextBlock Grid.Row="20" Grid.Column="4" Text="55" />
 
-                                    <TextBlock Grid.Row="24" Grid.Column="0" Text="{}{apm}" />
-                                    <TextBlock Grid.Row="24" Grid.Column="2" Text="AM/PM" />
-                                    <TextBlock Grid.Row="24" Grid.Column="4" Text="PM" />
+                                    <TextBlock Grid.Row="22" Grid.Column="0" Text="{}{apm}" />
+                                    <TextBlock Grid.Row="22" Grid.Column="2" Text="AM/PM" />
+                                    <TextBlock Grid.Row="22" Grid.Column="4" Text="PM" />
 
-                                    <TextBlock Grid.Row="26" Grid.Column="0" Text="{}{start}" />
-                                    <TextBlock Grid.Row="26" Grid.Column="2" Text="Crop start time (HHmmss)" />
-                                    <TextBlock Grid.Row="26" Grid.Column="4" Text="012744" />
+                                    <TextBlock Grid.Row="24" Grid.Column="0" Text="{}{start}" />
+                                    <TextBlock Grid.Row="24" Grid.Column="2" Text="Crop start time (HHmmss)" />
+                                    <TextBlock Grid.Row="24" Grid.Column="4" Text="012744" />
 
-                                    <TextBlock Grid.Row="28" Grid.Column="0" Text="{}{end}" />
-                                    <TextBlock Grid.Row="28" Grid.Column="2" Text="Crop end time (HHmmss)" />
-                                    <TextBlock Grid.Row="28" Grid.Column="4" Text="025317" />
+                                    <TextBlock Grid.Row="26" Grid.Column="0" Text="{}{end}" />
+                                    <TextBlock Grid.Row="26" Grid.Column="2" Text="Crop end time (HHmmss)" />
+                                    <TextBlock Grid.Row="26" Grid.Column="4" Text="025317" />
                                 </Grid>
                             </StackPanel>
                         </ToolTip>
@@ -532,29 +503,10 @@
                 </avalonia:Icon>
 
                 <CheckBox Grid.Row="8" Grid.Column="2"
-                          IsChecked="{Binding CurrentPreferences.DownloadSubfoldersForFav}"
-                          IsEnabled="{Binding !CurrentPreferences.DownloadJellyfin}"
-                          Content="Create subfolders for favourite channels" VerticalAlignment="Center"
-                          HorizontalAlignment="Left" />
-                <avalonia:Icon Grid.Row="8" Grid.Column="4" Classes="Img_Help" Value="fa-solid fa-circle-question">
-                    <ToolTip.Tip>
-                        <ToolTip Width="350">
-                            <StackPanel>
-                                <TextBlock Classes="TlToolTipHeadlineText"
-                                           Text="Create subfolders for favourite channels" />
-                                <TextBlock TextAlignment="Justify">
-                                    If enabled, VODs of your favorite channels will be downloaded to their own subfolders within the download folder.
-                                </TextBlock>
-                            </StackPanel>
-                        </ToolTip>
-                    </ToolTip.Tip>
-                </avalonia:Icon>
-
-                <CheckBox Grid.Row="10" Grid.Column="2"
                           IsChecked="{Binding CurrentPreferences.DownloadRemoveCompleted}"
                           Content="Remove successful downloads from queue" VerticalAlignment="Center"
                           HorizontalAlignment="Left" />
-                <avalonia:Icon Grid.Row="10" Grid.Column="4" Classes="Img_Help" Value="fa-solid fa-circle-question">
+                <avalonia:Icon Grid.Row="8" Grid.Column="4" Classes="Img_Help" Value="fa-solid fa-circle-question">
                     <ToolTip.Tip>
                         <ToolTip Width="350">
                             <StackPanel>
@@ -568,12 +520,12 @@
                     </ToolTip.Tip>
                 </avalonia:Icon>
 
-                <CheckBox Grid.Row="12" Grid.Column="2"
+                <CheckBox Grid.Row="10" Grid.Column="2"
                           IsChecked="{Binding CurrentPreferences.DownloadDisableConversion}"
                           Content="Disable conversion to mp4/mkv (also disables cropping)"
                           VerticalAlignment="Center"
                           HorizontalAlignment="Left" />
-                <avalonia:Icon Grid.Row="12" Grid.Column="4" Classes="Img_Help"
+                <avalonia:Icon Grid.Row="10" Grid.Column="4" Classes="Img_Help"
                                Value="fa-solid fa-circle-question">
                     <ToolTip.Tip>
                         <ToolTip Width="350">
@@ -588,13 +540,13 @@
                     </ToolTip.Tip>
                 </avalonia:Icon>
 
-                <CheckBox Grid.Row="14" Grid.Column="2"
+                <CheckBox Grid.Row="12" Grid.Column="2"
                           IsChecked="{Binding CurrentPreferences.DownloadEmbedChapters}"
                           IsEnabled="{Binding !CurrentPreferences.DownloadDisableConversion}"
                           Content="Add category chapters and video info"
                           VerticalAlignment="Center"
                           HorizontalAlignment="Left" />
-                <avalonia:Icon Grid.Row="14" Grid.Column="4" Classes="Img_Help"
+                <avalonia:Icon Grid.Row="12" Grid.Column="4" Classes="Img_Help"
                                Value="fa-solid fa-circle-question">
                     <ToolTip.Tip>
                         <ToolTip Width="350">
@@ -609,12 +561,12 @@
                     </ToolTip.Tip>
                 </avalonia:Icon>
 
-                <CheckBox Grid.Row="16" Grid.Column="2"
+                <CheckBox Grid.Row="14" Grid.Column="2"
                           IsChecked="{Binding CurrentPreferences.DownloadJellyfin}"
                           Content="Jellyfin filenames and metadata"
                           VerticalAlignment="Center"
                           HorizontalAlignment="Left" />
-                <avalonia:Icon Grid.Row="16" Grid.Column="4" Classes="Img_Help"
+                <avalonia:Icon Grid.Row="14" Grid.Column="4" Classes="Img_Help"
                                Value="fa-solid fa-circle-question">
                     <ToolTip.Tip>
                         <ToolTip Width="350">

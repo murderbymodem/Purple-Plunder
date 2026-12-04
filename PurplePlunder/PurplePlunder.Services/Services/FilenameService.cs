@@ -81,16 +81,21 @@ namespace PurplePlunder.Services.Services
             return filename;
         }
 
-        public string GetJellyfinFolder(string downloadFolder, Vod video)
+        public string GetChannelFolder(string downloadFolder, Vod video)
         {
             if (video == null)
             {
                 throw new ArgumentNullException(nameof(video));
             }
 
-            string show = SubstituteInvalidChars(CollapseWhitespace(video.Channel), "_").TrimEnd('.', ' ');
+            string channel = SubstituteInvalidChars(CollapseWhitespace(video.Channel), "_").TrimEnd('.', ' ');
 
-            return Path.Combine(downloadFolder, show,
+            return string.IsNullOrEmpty(channel) ? downloadFolder : Path.Combine(downloadFolder, channel);
+        }
+
+        public string GetJellyfinFolder(string downloadFolder, Vod video)
+        {
+            return Path.Combine(GetChannelFolder(downloadFolder, video),
                 "Season " + video.RecordedDate.ToString("yyyy", CultureInfo.InvariantCulture));
         }
 

@@ -30,7 +30,7 @@ A fast, easy to use VOD downloader for Twitch, with 1440p support and a channel 
 - Download only a time range of a VOD
 - Queue multiple downloads
 - Default search parameters, download quality, download folder and filename template with wildcards
-- Save favorite channels and search presets
+- Every channel gets its own subfolder in the download folder; the search dialog suggests the channels you monitor
 - Downloads VODs that are partly unavailable due to missing chunks
 - Free and open source, built on .NET 10
 
@@ -109,8 +109,7 @@ Twitch\
   Twitch thumbnail as cover art.
 - The `s2026.e1202` prefix keeps Jellyfin from reading season and episode numbers out of dates in the title.
 - Two streams on the same day share an episode number; Jellyfin lists both.
-- Needs conversion to be enabled (raw `.ts` files can't hold tags). The filename template and "subfolders for
-  favorite channels" are not used in this mode.
+- Needs conversion to be enabled (raw `.ts` files can't hold tags). The filename template is not used in this mode.
 
 In Jellyfin, add a library with content type **Shows** for that folder and in its settings:
 - enable **Prefer embedded episode information over filenames** and **Prefer embedded titles over filenames**,

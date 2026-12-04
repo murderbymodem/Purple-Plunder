@@ -40,8 +40,6 @@ namespace PurplePlunder.Core.Models
 
         private bool _appShowDonationButton;
 
-        private RangeObservableCollection<string> _searchFavouriteChannels;
-
         private string _searchChannelName;
 
         private VideoType _searchVideoType;
@@ -62,7 +60,6 @@ namespace PurplePlunder.Core.Models
 
         private DefaultQuality _downloadDefaultQuality;
 
-        private bool _downloadSubfoldersForFav;
 
         private bool _downloadRemoveCompleted;
 
@@ -146,19 +143,6 @@ namespace PurplePlunder.Core.Models
             set { SetProperty(ref _theme, value); }
         }
 
-        public RangeObservableCollection<string> SearchFavouriteChannels
-        {
-            get
-            {
-                if (_searchFavouriteChannels == null)
-                {
-                    _searchFavouriteChannels = new RangeObservableCollection<string>();
-                }
-
-                return _searchFavouriteChannels;
-            }
-        }
-
         public string SearchChannelName
         {
             get { return _searchChannelName; }
@@ -222,12 +206,6 @@ namespace PurplePlunder.Core.Models
         public List<DefaultQuality> DownloadDefaultQualities
         {
             get { return DefaultQualities; }
-        }
-
-        public bool DownloadSubfoldersForFav
-        {
-            get { return _downloadSubfoldersForFav; }
-            set { SetProperty(ref _downloadSubfoldersForFav, value); }
         }
 
         public bool DownloadRemoveCompleted
@@ -390,7 +368,6 @@ namespace PurplePlunder.Core.Models
                 DownloadFolder = DownloadFolder,
                 DownloadFileName = DownloadFileName,
                 DownloadDefaultQuality = _downloadDefaultQuality,
-                DownloadSubfoldersForFav = DownloadSubfoldersForFav,
                 DownloadRemoveCompleted = DownloadRemoveCompleted,
                 DownloadDisableConversion = DownloadDisableConversion,
                 DownloadEmbedChapters = DownloadEmbedChapters,
@@ -399,7 +376,6 @@ namespace PurplePlunder.Core.Models
                 MaxConnectionCount = MaxConnectionCount
             };
 
-            clone.SearchFavouriteChannels.AddRange(SearchFavouriteChannels);
 
             return clone;
         }
