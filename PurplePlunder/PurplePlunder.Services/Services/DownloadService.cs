@@ -249,7 +249,7 @@ namespace PurplePlunder.Services.Services
                                     : DownloadCover(log, downloadParams, tempDir, outputFile, details);
 
                                 FinishRecording(log, setStatus, setProgress, setIsIndeterminate, recordingFile,
-                                    outputFile, disableConversion, liveMetadataFile, liveCoverFile);
+                                    outputFile, disableConversion, liveMetadataFile, liveCoverFile, liveWarnings);
 
                                 WriteJellyfinImages(log, downloadParams, outputFile, tempDir, details, recordedSeconds);
 
@@ -1089,7 +1089,7 @@ namespace PurplePlunder.Services.Services
         /// </summary>
         private void FinishRecording(Action<string> log, Action<string> setStatus, Action<double> setProgress,
             Action<bool> setIsIndeterminate, string recordingFile, string outputFile, bool disableConversion,
-            string metadataFile, string coverFile)
+            string metadataFile, string coverFile, List<string> warnings)
         {
             CheckOutputDirectory(log, Path.GetDirectoryName(outputFile));
 
@@ -1103,7 +1103,46 @@ namespace PurplePlunder.Services.Services
             _processingService.ConvertVideo(log, setStatus, setProgress, setIsIndeterminate,
                 recordingFile, outputFile, new CropInfo(false, false, 0, 0), metadataFile, coverFile);
 
-            FileSystem.DeleteFile(recordingFile);
+            DeleteRecording(log, recordingFile, warnings);
+        }
+
+        /// <summary>
+        /// Deletes the recording once the final video exists. Media servers (Jellyfin, Plex), Windows Search,
+        /// Explorer thumbnails or a virus scanner often open a new file in a watched folder for a moment, so a
+        /// locked file is retried for a while and, if it is still locked, left behind with a warning instead of
+        /// failing a download whose video is already complete.
+        /// </summary>
+        private static void DeleteRecording(Action<string> log, string recordingFile, List<string> warnings)
+        {
+            const int attempts = 30;
+
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    FileSystem.DeleteFile(recordingFile);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    if (attempt >= attempts)
+                    {
+                        warnings.Add("The recording file could not be deleted");
+                        log(Environment.NewLine + Environment.NewLine + "The recording '" + recordingFile +
+                            "' is still in use by another process and was not deleted. The final video is complete, " +
+                            "the recording can be deleted by hand." + Environment.NewLine + ex.Message);
+                        return;
+                    }
+
+                    if (attempt == 1)
+                    {
+                        log(Environment.NewLine + Environment.NewLine + "The recording is in use by another " +
+                            "process, retrying to delete it...");
+                    }
+
+                    Thread.Sleep(TimeSpan.FromSeconds(2));
+                }
+            }
         }
 
         /// <summary>
