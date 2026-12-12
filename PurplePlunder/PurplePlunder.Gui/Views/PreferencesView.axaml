@@ -297,6 +297,10 @@
                     <RowDefinition SharedSizeGroup="r1" />
                     <RowDefinition Height="10" />
                     <RowDefinition SharedSizeGroup="r1" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition SharedSizeGroup="r1" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition SharedSizeGroup="r1" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="g2" />
@@ -575,6 +579,55 @@
                                            Text="Jellyfin Filenames and Metadata" />
                                 <TextBlock TextAlignment="Justify" TextWrapping="Wrap">
                                     Saves every VOD as a TV episode for a Jellyfin "Shows" library: each channel is a show, each year a season and the episode number is month + day, e.g. "Emiru\Season 2026\s2026.e1202 - Emiru - [December 2nd 2026] Stream title.mp4". The title, air date, episode number, description and categories are stored inside the video file (no .nfo files), with the Twitch thumbnail as cover art (MP4). Next to the video, the thumbnail is saved as "&lt;video name&gt;-thumb.jpg", and the channel's picture is saved as the show poster. In Jellyfin, enable "Prefer embedded episode information over filenames" and "Prefer embedded titles over filenames" for the library. Needs conversion to be enabled. The filename template is not used in this mode.
+                                </TextBlock>
+                            </StackPanel>
+                        </ToolTip>
+                    </ToolTip.Tip>
+                </avalonia:Icon>
+
+                <TextBlock Grid.Row="16" Grid.Column="0" Text="Jellyfin Server" VerticalAlignment="Center"
+                           HorizontalAlignment="Right" />
+                <TextBox Grid.Row="16" Grid.Column="2"
+                         Text="{Binding CurrentPreferences.JellyfinServerUrl}"
+                         Watermark="http://localhost:8096"
+                         VerticalAlignment="Center" />
+                <avalonia:Icon Grid.Row="16" Grid.Column="4" Classes="Img_Help"
+                               Value="fa-solid fa-circle-question">
+                    <ToolTip.Tip>
+                        <ToolTip Width="350">
+                            <StackPanel>
+                                <TextBlock Classes="TlToolTipHeadlineText" Text="Jellyfin Server" />
+                                <TextBlock TextAlignment="Justify" TextWrapping="Wrap">
+                                    The address of your Jellyfin server, e.g. http://localhost:8096. Together with an API key, Purple Plunder asks Jellyfin to scan the library that contains the video after every finished download, so real time monitoring can stay off for the download folder. Real time monitoring picks up a live recording while it is still being written and keeps it open. If no library folder matches the download path (e.g. Jellyfin runs on another machine), all libraries are scanned. Leave empty to turn this off.
+                                </TextBlock>
+                            </StackPanel>
+                        </ToolTip>
+                    </ToolTip.Tip>
+                </avalonia:Icon>
+
+                <TextBlock Grid.Row="18" Grid.Column="0" Text="Jellyfin API Key" VerticalAlignment="Center"
+                           HorizontalAlignment="Right" />
+                <Grid Grid.Row="18" Grid.Column="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="5" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0"
+                             Text="{Binding CurrentPreferences.JellyfinApiKey}"
+                             PasswordChar="•" RevealPassword="False"
+                             VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="TlMiniButton" Command="{Binding TestJellyfinCommand}"
+                            Content="Test" />
+                </Grid>
+                <avalonia:Icon Grid.Row="18" Grid.Column="4" Classes="Img_Help"
+                               Value="fa-solid fa-circle-question">
+                    <ToolTip.Tip>
+                        <ToolTip Width="350">
+                            <StackPanel>
+                                <TextBlock Classes="TlToolTipHeadlineText" Text="Jellyfin API Key" />
+                                <TextBlock TextAlignment="Justify" TextWrapping="Wrap">
+                                    Create a key in the Jellyfin dashboard under Administration, API Keys, and paste it here. It is stored in Purple Plunder's preferences file. Use Test to check the address and key.
                                 </TextBlock>
                             </StackPanel>
                         </ToolTip>

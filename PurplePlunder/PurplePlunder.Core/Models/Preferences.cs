@@ -69,6 +69,10 @@ namespace PurplePlunder.Core.Models
 
         private bool _downloadJellyfin;
 
+        private string _jellyfinServerUrl;
+
+        private string _jellyfinApiKey;
+
         private bool _miscUseExternalPlayer;
 
         private string _miscExternalPlayer;
@@ -235,6 +239,22 @@ namespace PurplePlunder.Core.Models
             set { SetProperty(ref _downloadJellyfin, value); }
         }
 
+        /// <summary>
+        /// Jellyfin server address, e.g. http://localhost:8096. With an API key, the library is scanned after
+        /// every finished download.
+        /// </summary>
+        public string JellyfinServerUrl
+        {
+            get { return _jellyfinServerUrl; }
+            set { SetProperty(ref _jellyfinServerUrl, value); }
+        }
+
+        public string JellyfinApiKey
+        {
+            get { return _jellyfinApiKey; }
+            set { SetProperty(ref _jellyfinApiKey, value); }
+        }
+
         public int MaxConnectionCount
         {
             get { return _maxConnectionCount; }
@@ -344,6 +364,18 @@ namespace PurplePlunder.Core.Models
                     AddError(currentProperty, $"Filename contains invalid characters ({FileSystem.InvalidFilenameChars}.)!");
                 }
             }
+
+            currentProperty = nameof(JellyfinServerUrl);
+
+            if (string.IsNullOrWhiteSpace(propertyName) || propertyName == currentProperty)
+            {
+                if (!string.IsNullOrWhiteSpace(_jellyfinServerUrl) &&
+                    (!Uri.TryCreate(_jellyfinServerUrl.Trim(), UriKind.Absolute, out Uri uri) ||
+                     (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)))
+                {
+                    AddError(currentProperty, "Please specify an address like http://localhost:8096!");
+                }
+            }
         }
 
         public Preferences Clone()
@@ -372,6 +404,8 @@ namespace PurplePlunder.Core.Models
                 DownloadDisableConversion = DownloadDisableConversion,
                 DownloadEmbedChapters = DownloadEmbedChapters,
                 DownloadJellyfin = DownloadJellyfin,
+                JellyfinServerUrl = JellyfinServerUrl,
+                JellyfinApiKey = JellyfinApiKey,
                 Theme = Theme,
                 MaxConnectionCount = MaxConnectionCount
             };

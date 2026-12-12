@@ -116,6 +116,15 @@ In Jellyfin, add a library with content type **Shows** for that folder and in it
 - turn off the online metadata downloaders and image fetchers (TheTVDB, TheMovieDb), so channels aren't matched to
   unrelated TV shows; keep **Embedded Image Extractor** and **Screen Grabber** on for episodes.
 
+### Library scan after each download
+
+Jellyfin's real time monitoring picks up a live recording while it is still being written and keeps it open, so it is
+best turned off for the download folder (**Enable real time monitoring** in the library settings). Purple Plunder can
+tell Jellyfin about new videos instead: enter the server address (e.g. `http://localhost:8096`) and an API key
+(Jellyfin dashboard → **API Keys**) under **Preferences → Download** and click **Test**. After every finished
+download, Jellyfin scans the library that contains the video. If no library folder matches the download path, for
+example when Jellyfin runs on another machine and sees the share under a different path, all libraries are scanned.
+
 ## How it is so fast
 
 Most VOD downloaders let FFmpeg download the video, which rarely gets anywhere near the speed of your internet connection. Purple Plunder doesn't use FFmpeg for downloading at all. It downloads the small video chunks of a VOD in parallel, then FFmpeg only merges them into a single video file.
