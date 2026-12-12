@@ -253,6 +253,8 @@ namespace PurplePlunder.Services.Services
 
                                 WriteJellyfinImages(log, downloadParams, outputFile, tempDir, details, recordedSeconds);
 
+                                RefreshJellyfin(log, outputFile);
+
                                 return liveWarnings;
                             }
 
@@ -306,6 +308,8 @@ namespace PurplePlunder.Services.Services
                             }
 
                             WriteJellyfinImages(log, downloadParams, outputFile, tempDir, videoDetails, lengthSeconds);
+
+                            RefreshJellyfin(log, outputFile);
 
                             List<string> warnings = new List<string>();
                             warnings.AddRange(downloadWarnings);
@@ -1082,6 +1086,12 @@ namespace PurplePlunder.Services.Services
 
                 return false;
             }
+        }
+
+        private void RefreshJellyfin(Action<string> log, string outputFile)
+        {
+            Preferences prefs = _preferencesService.CurrentPreferences;
+            JellyfinClient.RefreshLibrary(prefs.JellyfinServerUrl, prefs.JellyfinApiKey, outputFile, log);
         }
 
         /// <summary>

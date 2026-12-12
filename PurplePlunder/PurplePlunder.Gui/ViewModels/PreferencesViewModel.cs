@@ -27,6 +27,7 @@ namespace PurplePlunder.Gui.ViewModels
         private ICommand _chooseDownloadFolderCommand;
         private ICommand _chooseExternalPlayerCommand;
         private ICommand _clearExternalPlayerCommand;
+        private ICommand _testJellyfinCommand;
         private ICommand _saveCommand;
         private ICommand _undoCommand;
         private ICommand _defaultsCommand;
@@ -137,6 +138,19 @@ namespace PurplePlunder.Gui.ViewModels
                 }
 
                 return _clearExternalPlayerCommand;
+            }
+        }
+
+        public ICommand TestJellyfinCommand
+        {
+            get
+            {
+                if (_testJellyfinCommand == null)
+                {
+                    _testJellyfinCommand = ReactiveCommand.CreateFromTask(TestJellyfin);
+                }
+
+                return _testJellyfinCommand;
             }
         }
 
@@ -274,6 +288,32 @@ namespace PurplePlunder.Gui.ViewModels
             catch (Exception ex)
             {
                 _dialogService.ShowAndLogException(ex);
+            }
+        }
+
+        private async Task TestJellyfin()
+        {
+            string serverUrl = CurrentPreferences.JellyfinServerUrl;
+            string apiKey = CurrentPreferences.JellyfinApiKey;
+
+            if (!JellyfinClient.IsConfigured(serverUrl, apiKey))
+            {
+                await _dialogService.ShowMessageBox("Please enter the Jellyfin server address and an API key.",
+                    "Jellyfin", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                string server = await Task.Run(() => JellyfinClient.Test(serverUrl, apiKey));
+                await _dialogService.ShowMessageBox("Connected to " + server + ".", "Jellyfin",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                await _dialogService.ShowMessageBox("Could not connect to Jellyfin:" + Environment.NewLine +
+                                                    ex.Message, "Jellyfin", MessageBoxButton.OK,
+                    MessageBoxImage.Error);
             }
         }
 

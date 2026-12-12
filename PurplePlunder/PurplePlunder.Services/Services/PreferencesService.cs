@@ -51,6 +51,8 @@ namespace PurplePlunder.Services.Services
         private const string DOWNLOAD_DISABLECONVERSION_EL = "DisableConversion";
         private const string DOWNLOAD_EMBEDCHAPTERS_EL = "EmbedChapters";
         private const string DOWNLOAD_JELLYFIN_EL = "Jellyfin";
+        private const string DOWNLOAD_JELLYFINSERVERURL_EL = "JellyfinServerUrl";
+        private const string DOWNLOAD_JELLYFINAPIKEY_EL = "JellyfinApiKey";
 
         private const string MISC_EL = "Misc";
         private const string MISC_USEEXTERNALPLAYER_EL = "UseExternalPlayer";
@@ -226,6 +228,20 @@ namespace PurplePlunder.Services.Services
                 XElement downloadJellyfinEl = new XElement(DOWNLOAD_JELLYFIN_EL);
                 downloadJellyfinEl.SetValue(preferences.DownloadJellyfin);
                 downloadEl.Add(downloadJellyfinEl);
+
+                if (!string.IsNullOrWhiteSpace(preferences.JellyfinServerUrl))
+                {
+                    XElement jellyfinServerUrlEl = new XElement(DOWNLOAD_JELLYFINSERVERURL_EL);
+                    jellyfinServerUrlEl.SetValue(preferences.JellyfinServerUrl.Trim());
+                    downloadEl.Add(jellyfinServerUrlEl);
+                }
+
+                if (!string.IsNullOrWhiteSpace(preferences.JellyfinApiKey))
+                {
+                    XElement jellyfinApiKeyEl = new XElement(DOWNLOAD_JELLYFINAPIKEY_EL);
+                    jellyfinApiKeyEl.SetValue(preferences.JellyfinApiKey.Trim());
+                    downloadEl.Add(jellyfinApiKeyEl);
+                }
 
                 // Miscellanious
                 XElement miscUseExternalPlayerEl = new XElement(MISC_USEEXTERNALPLAYER_EL);
@@ -603,6 +619,10 @@ namespace PurplePlunder.Services.Services
                                     // Value from config file could not be loaded, use default value
                                 }
                             }
+
+                            preferences.JellyfinServerUrl =
+                                downloadEl.Element(DOWNLOAD_JELLYFINSERVERURL_EL)?.Value?.Trim();
+                            preferences.JellyfinApiKey = downloadEl.Element(DOWNLOAD_JELLYFINAPIKEY_EL)?.Value?.Trim();
                         }
 
                         XElement miscEl = preferencesEl.Element(MISC_EL);
