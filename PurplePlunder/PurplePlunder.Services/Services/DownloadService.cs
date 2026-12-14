@@ -1085,10 +1085,12 @@ namespace PurplePlunder.Services.Services
 
         /// <summary>
         /// Picks the position of the episode thumbnail. Streamers are usually on a full camera during "Just
-        /// Chatting", so that chapter comes first, then the whole video. The start of a range is skipped (starting
-        /// soon screens), positions near its middle are tried first and black, faded or single color frames are
+        /// Chatting", so that chapter comes first, then the whole video. The first 20 minutes of the video and the
+        /// start of a chapter are skipped (starting soon screens), positions near its middle are tried first and black, faded or single color frames are
         /// skipped. Returns null if no frame qualifies; fallbackPosition is then the best frame found.
         /// </summary>
+        private const double THUMBNAIL_SKIP_SECONDS = 20 * 60;
+
         private double? ChooseThumbnailPosition(Action<string> log, string videoFile, VideoDetails details,
             double offsetSeconds, double lengthSeconds, out double fallbackPosition)
         {
@@ -1104,20 +1106,25 @@ namespace PurplePlunder.Services.Services
 
             ranges.Add((0, lengthSeconds));
 
-            fallbackPosition = Math.Min(600, Math.Max(0, lengthSeconds / 10));
+            // Some streamers show a "starting soon" screen for a long time, so nothing from the first 20 minutes of
+            // the video is used (the first half of videos shorter than 40 minutes)
+            double earliest = Math.Min(THUMBNAIL_SKIP_SECONDS, lengthSeconds / 2);
+
+            fallbackPosition = Math.Max(0, Math.Min(earliest, lengthSeconds - 1));
             double bestScore = double.MinValue;
 
             foreach ((double start, double end) in ranges)
             {
                 double length = end - start;
+                double from = Math.Max(earliest, start + Math.Min(300, length * 0.1));
+                double to = end - Math.Min(60, length * 0.05);
 
-                if (length < 30)
+                if (to - from < 30)
                 {
+                    // E.g. a Just Chatting chapter that ends within the first 20 minutes
                     continue;
                 }
 
-                double from = start + Math.Min(300, length * 0.1);
-                double to = end - Math.Min(60, length * 0.05);
                 double middle = (from + to) / 2;
 
                 IEnumerable<double> candidates = Enumerable.Range(0, candidatesPerRange)

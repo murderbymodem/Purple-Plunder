@@ -106,9 +106,9 @@ Twitch\
   comes from the `Season` folder.
 - The episode thumbnail is saved next to the video as `<video name>-thumb.jpg`, like Red Rip does. It is a frame from
   the video, taken from the "Just Chatting" chapter when there is one, since that is when streamers are usually on a
-  full camera. The first minutes of a chapter (starting soon screens) are skipped, and black, faded or single color
-  frames are never picked. If no frame qualifies, Twitch's thumbnail is used. MP4 files also carry the Twitch
-  thumbnail as cover art, unless it is black.
+  full camera. The first 20 minutes of the video (long starting soon screens) and the first minutes of a chapter are
+  skipped, and black, faded or single color frames are never picked. If no frame qualifies, Twitch's thumbnail is
+  used. MP4 files also carry the Twitch thumbnail as cover art, unless it is black.
 - The `s2026.e1202` prefix keeps Jellyfin from reading season and episode numbers out of dates in the title.
 - Two streams on the same day share an episode number; Jellyfin lists both.
 - Needs conversion to be enabled (raw `.ts` files can't hold tags). The filename template is not used in this mode.
