@@ -321,6 +321,87 @@ namespace PurplePlunder.Services.Services
             }
         }
 
+        public (double Brightness, double Contrast)? GetFrameStats(string file, double positionSeconds)
+        {
+            const int width = 64;
+            const int height = 36;
+
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(FFMPEGExe)
+                {
+                    RedirectStandardError = true,
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+
+                List<string> args = new List<string> { "-v", "error" };
+
+                if (positionSeconds > 0)
+                {
+                    args.Add("-ss");
+                    args.Add(positionSeconds.ToString("0.###", CultureInfo.InvariantCulture));
+                }
+
+                // A tiny grayscale copy of the frame is enough to tell black, faded or single color screens apart
+                args.AddRange(new[]
+                {
+                    "-i", file, "-frames:v", "1", "-vf", $"scale={width}:{height}:flags=area,format=gray",
+                    "-f", "rawvideo", "-"
+                });
+
+                foreach (string arg in args)
+                {
+                    psi.ArgumentList.Add(arg);
+                }
+
+                using (Process p = Process.Start(psi))
+                using (MemoryStream pixels = new MemoryStream())
+                {
+                    System.Threading.Tasks.Task<string> stderr = p.StandardError.ReadToEndAsync();
+                    System.Threading.Tasks.Task copy = p.StandardOutput.BaseStream.CopyToAsync(pixels);
+
+                    if (!p.WaitForExit(60000))
+                    {
+                        p.Kill(true);
+                        return null;
+                    }
+
+                    System.Threading.Tasks.Task.WaitAll(copy, stderr);
+
+                    byte[] data = pixels.ToArray();
+
+                    if (p.ExitCode != 0 || data.Length < width * height)
+                    {
+                        return null;
+                    }
+
+                    double mean = 0;
+
+                    for (int i = 0; i < width * height; i++)
+                    {
+                        mean += data[i];
+                    }
+
+                    mean /= width * height;
+
+                    double variance = 0;
+
+                    for (int i = 0; i < width * height; i++)
+                    {
+                        variance += (data[i] - mean) * (data[i] - mean);
+                    }
+
+                    return (mean, Math.Sqrt(variance / (width * height)));
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         #endregion Methods
     }
 }

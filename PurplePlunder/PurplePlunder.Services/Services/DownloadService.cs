@@ -251,7 +251,7 @@ namespace PurplePlunder.Services.Services
                                 FinishRecording(log, setStatus, setProgress, setIsIndeterminate, recordingFile,
                                     outputFile, disableConversion, liveMetadataFile, liveCoverFile, liveWarnings);
 
-                                WriteJellyfinImages(log, downloadParams, outputFile, tempDir, details, recordedSeconds);
+                                WriteJellyfinImages(log, downloadParams, outputFile, tempDir, details, 0, recordedSeconds);
 
                                 RefreshJellyfin(log, outputFile);
 
@@ -307,7 +307,8 @@ namespace PurplePlunder.Services.Services
                                     concatFile, outputFile, cropInfo, metadataFile, coverFile);
                             }
 
-                            WriteJellyfinImages(log, downloadParams, outputFile, tempDir, videoDetails, lengthSeconds);
+                            WriteJellyfinImages(log, downloadParams, outputFile, tempDir, videoDetails, offsetSeconds,
+                                lengthSeconds);
 
                             RefreshJellyfin(log, outputFile);
 
@@ -983,8 +984,8 @@ namespace PurplePlunder.Services.Services
         }
 
         /// <summary>
-        /// Jellyfin mode: downloads Twitch's thumbnail to embed it as cover art (MP4 only). Live recordings have no
-        /// thumbnail yet; Jellyfin then takes a frame from the video.
+        /// Jellyfin mode: downloads Twitch's thumbnail to embed it as cover art (MP4 only), unless it is black or a
+        /// single color. Twitch may have no thumbnail yet for a stream that just ended.
         /// </summary>
         private string DownloadCover(Action<string> log, DownloadParameters downloadParams, string tempDir,
             string outputFile, VideoDetails details)
@@ -996,17 +997,31 @@ namespace PurplePlunder.Services.Services
             }
 
             string coverFile = Path.Combine(tempDir, "cover.jpg");
-            return DownloadImage(details.ThumbnailUrl, coverFile, log) ? coverFile : null;
+
+            if (!DownloadImage(details.ThumbnailUrl, coverFile, log))
+            {
+                return null;
+            }
+
+            if (!IsGoodThumbnail(_processingService.GetFrameStats(coverFile, 0)))
+            {
+                // Twitch sometimes picks a black or faded frame, rather embed no cover art at all
+                log(Environment.NewLine + "Twitch's thumbnail is mostly black or a single color, it is not used.");
+                FileSystem.DeleteFile(coverFile);
+                return null;
+            }
+
+            return coverFile;
         }
 
         /// <summary>
         /// Jellyfin mode, like Red Rip: the episode thumbnail as "&lt;video name&gt;-thumb.jpg" next to the video
-        /// (Twitch's thumbnail, or a frame of the video for live recordings, which have none yet) and the channel
+        /// (a frame of the video, preferably from "Just Chatting", else Twitch's thumbnail) and the channel
         /// picture as the show poster ("poster.*" in the channel folder, the parent of "Season &lt;year&gt;") unless
         /// there is one already. Never fails the download.
         /// </summary>
         private void WriteJellyfinImages(Action<string> log, DownloadParameters downloadParams, string videoFile,
-            string tempDir, VideoDetails details, double lengthSeconds)
+            string tempDir, VideoDetails details, double offsetSeconds, double lengthSeconds)
         {
             if (!downloadParams.JellyfinMetadata || !File.Exists(videoFile))
             {
@@ -1019,18 +1034,22 @@ namespace PurplePlunder.Services.Services
                 string thumbFile = Path.Combine(folder, Path.GetFileNameWithoutExtension(videoFile) + "-thumb.jpg");
                 string coverFile = Path.Combine(tempDir, "cover.jpg");
 
-                if (File.Exists(coverFile))
+                double? position = ChooseThumbnailPosition(log, videoFile, details, offsetSeconds, lengthSeconds,
+                    out double fallbackPosition);
+
+                if (position.HasValue && _processingService.ExtractFrame(videoFile, thumbFile, position.Value))
                 {
+                    log(Environment.NewLine + "Thumbnail taken from the video at " +
+                        TimeSpan.FromSeconds(Math.Round(position.Value)).ToString() + ".");
+                }
+                else if (File.Exists(coverFile))
+                {
+                    // Twitch's thumbnail, already checked not to be black
                     File.Copy(coverFile, thumbFile, true);
                 }
-                else if (!DownloadImage(details?.ThumbnailUrl, thumbFile, log))
+                else if (!_processingService.ExtractFrame(videoFile, thumbFile, fallbackPosition))
                 {
-                    double position = Math.Min(600, Math.Max(0, lengthSeconds / 10));
-
-                    if (!_processingService.ExtractFrame(videoFile, thumbFile, position))
-                    {
-                        log(Environment.NewLine + "No thumbnail could be created.");
-                    }
+                    log(Environment.NewLine + "No thumbnail could be created.");
                 }
 
                 string showFolder = folder;
@@ -1053,6 +1072,83 @@ namespace PurplePlunder.Services.Services
             {
                 log(Environment.NewLine + "Saving the Jellyfin images failed: " + ex.Message);
             }
+        }
+
+        /// <summary>
+        /// Brighter than a black or faded screen and with enough contrast not to be a single color, e.g. a
+        /// "be right back" card
+        /// </summary>
+        private static bool IsGoodThumbnail((double Brightness, double Contrast)? stats)
+        {
+            return stats.HasValue && stats.Value.Brightness >= 35 && stats.Value.Contrast >= 25;
+        }
+
+        /// <summary>
+        /// Picks the position of the episode thumbnail. Streamers are usually on a full camera during "Just
+        /// Chatting", so that chapter comes first, then the whole video. The start of a range is skipped (starting
+        /// soon screens), positions near its middle are tried first and black, faded or single color frames are
+        /// skipped. Returns null if no frame qualifies; fallbackPosition is then the best frame found.
+        /// </summary>
+        private double? ChooseThumbnailPosition(Action<string> log, string videoFile, VideoDetails details,
+            double offsetSeconds, double lengthSeconds, out double fallbackPosition)
+        {
+            const int candidatesPerRange = 9;
+
+            List<(double Start, double End)> ranges = VideoMetadataFile
+                .FitChapters(details?.Chapters, (long)Math.Round(offsetSeconds * 1000),
+                    (long)Math.Round(lengthSeconds * 1000))
+                .Where(c => string.Equals(c.Title?.Trim(), "Just Chatting", StringComparison.OrdinalIgnoreCase))
+                .Select(c => (c.Start / 1000d, c.End / 1000d))
+                .OrderByDescending(c => c.Item2 - c.Item1)
+                .ToList();
+
+            ranges.Add((0, lengthSeconds));
+
+            fallbackPosition = Math.Min(600, Math.Max(0, lengthSeconds / 10));
+            double bestScore = double.MinValue;
+
+            foreach ((double start, double end) in ranges)
+            {
+                double length = end - start;
+
+                if (length < 30)
+                {
+                    continue;
+                }
+
+                double from = start + Math.Min(300, length * 0.1);
+                double to = end - Math.Min(60, length * 0.05);
+                double middle = (from + to) / 2;
+
+                IEnumerable<double> candidates = Enumerable.Range(0, candidatesPerRange)
+                    .Select(i => from + (to - from) * (i + 0.5) / candidatesPerRange)
+                    .OrderBy(p => Math.Abs(p - middle));
+
+                foreach (double candidate in candidates)
+                {
+                    (double Brightness, double Contrast)? stats =
+                        _processingService.GetFrameStats(videoFile, candidate);
+
+                    if (IsGoodThumbnail(stats))
+                    {
+                        return candidate;
+                    }
+
+                    if (stats.HasValue)
+                    {
+                        double score = Math.Min(stats.Value.Brightness, 128) + stats.Value.Contrast;
+
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
+                            fallbackPosition = candidate;
+                        }
+                    }
+                }
+            }
+
+            log(Environment.NewLine + "No frame of the video is a good thumbnail, they are all dark or a single color.");
+            return null;
         }
 
         private static bool DownloadImage(string url, string file, Action<string> log)
